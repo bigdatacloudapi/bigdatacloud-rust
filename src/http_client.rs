@@ -1,8 +1,8 @@
-use std::collections::HashMap;
-use std::time::Duration;
+use crate::error::{Error, Result};
 use reqwest::blocking::Client;
 use serde::de::DeserializeOwned;
-use crate::error::{Error, Result};
+use std::collections::HashMap;
+use std::time::Duration;
 
 const BASE_URL: &str = "https://api-bdc.net/data/";
 const TIMEOUT_SECS: u64 = 30;
@@ -45,7 +45,11 @@ impl HttpClient {
         Self { api_key, client }
     }
 
-    pub fn get<T: DeserializeOwned>(&self, endpoint: &str, mut params: HashMap<String, String>) -> Result<T> {
+    pub fn get<T: DeserializeOwned>(
+        &self,
+        endpoint: &str,
+        mut params: HashMap<String, String>,
+    ) -> Result<T> {
         params.insert("key".to_string(), self.api_key.clone());
         // Remove empty values
         params.retain(|_, v| !v.is_empty());

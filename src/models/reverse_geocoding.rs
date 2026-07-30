@@ -1,5 +1,5 @@
-use serde::Deserialize;
 use super::common::*;
+use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

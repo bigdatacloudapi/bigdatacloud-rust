@@ -1,5 +1,5 @@
+use super::common::{Carrier, GeoPoint, Network};
 use serde::Deserialize;
-use super::common::{GeoPoint, Network, Carrier};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

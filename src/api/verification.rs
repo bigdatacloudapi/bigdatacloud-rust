@@ -1,7 +1,7 @@
-use std::collections::HashMap;
-use crate::http_client::HttpClient;
 use crate::error::{Error, Result};
-use crate::models::{PhoneValidationResponse, EmailVerificationResponse};
+use crate::http_client::HttpClient;
+use crate::models::{EmailVerificationResponse, PhoneValidationResponse};
+use std::collections::HashMap;
 
 /// Phone & Email Verification package — 3 endpoints.
 #[derive(Clone)]
@@ -10,13 +10,24 @@ pub struct VerificationApi {
 }
 
 impl VerificationApi {
-    pub fn new(http: HttpClient) -> Self { Self { http } }
+    pub fn new(http: HttpClient) -> Self {
+        Self { http }
+    }
 
     /// Validates a phone number. `country_code` (e.g. "AU") is required.
     /// If you know the caller's IP but not their country, use [`validate_phone_by_ip`] instead.
-    pub fn validate_phone(&self, phone_number: &str, country_code: &str) -> Result<PhoneValidationResponse> {
+    pub fn validate_phone(
+        &self,
+        phone_number: &str,
+        country_code: &str,
+    ) -> Result<PhoneValidationResponse> {
         if phone_number.trim().is_empty() {
-            return Err(Error::Api { status_code: 0, endpoint: "validate_phone".to_string(), body: "phone_number must not be empty".to_string(), description: None });
+            return Err(Error::Api {
+                status_code: 0,
+                endpoint: "validate_phone".to_string(),
+                body: "phone_number must not be empty".to_string(),
+                description: None,
+            });
         }
         if country_code.trim().is_empty() {
             return Err(Error::Api { status_code: 0, endpoint: "validate_phone".to_string(),
@@ -30,9 +41,18 @@ impl VerificationApi {
 
     /// Validates a phone number using `ip` for country detection.
     /// `ip` must be the end user's IP address — never the server's.
-    pub fn validate_phone_by_ip(&self, phone_number: &str, ip: &str) -> Result<PhoneValidationResponse> {
+    pub fn validate_phone_by_ip(
+        &self,
+        phone_number: &str,
+        ip: &str,
+    ) -> Result<PhoneValidationResponse> {
         if phone_number.trim().is_empty() {
-            return Err(Error::Api { status_code: 0, endpoint: "validate_phone_by_ip".to_string(), body: "phone_number must not be empty".to_string(), description: None });
+            return Err(Error::Api {
+                status_code: 0,
+                endpoint: "validate_phone_by_ip".to_string(),
+                body: "phone_number must not be empty".to_string(),
+                description: None,
+            });
         }
         if ip.trim().is_empty() {
             return Err(Error::Api { status_code: 0, endpoint: "validate_phone_by_ip".to_string(),
@@ -47,7 +67,12 @@ impl VerificationApi {
     /// Verifies an email address — checks syntax, mail server, and disposable status.
     pub fn verify_email(&self, email_address: &str) -> Result<EmailVerificationResponse> {
         if email_address.trim().is_empty() {
-            return Err(Error::Api { status_code: 0, endpoint: "verify_email".to_string(), body: "email_address must not be empty".to_string(), description: None });
+            return Err(Error::Api {
+                status_code: 0,
+                endpoint: "verify_email".to_string(),
+                body: "email_address must not be empty".to_string(),
+                description: None,
+            });
         }
         let mut p = HashMap::new();
         p.insert("emailAddress".to_string(), email_address.to_string());

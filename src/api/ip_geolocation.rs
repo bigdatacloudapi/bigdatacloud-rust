@@ -1,11 +1,11 @@
-use std::collections::HashMap;
-use crate::http_client::HttpClient;
 use crate::error::Result;
+use crate::http_client::HttpClient;
 use crate::models::{
-    IpGeolocationResponse, IpGeolocationWithConfidenceAreaResponse, IpGeolocationFullResponse,
-    CountryInfo, HazardReport, UserRisk, AsnInfoResponse, NetworkByIpResponse,
-    TimezoneResponse, UserAgentResponse, CountryByIpResponse,
+    AsnInfoResponse, CountryByIpResponse, CountryInfo, HazardReport, IpGeolocationFullResponse,
+    IpGeolocationResponse, IpGeolocationWithConfidenceAreaResponse, NetworkByIpResponse,
+    TimezoneResponse, UserAgentResponse, UserRisk,
 };
+use std::collections::HashMap;
 
 /// IP Geolocation package — 13 endpoints.
 #[derive(Clone)]
@@ -14,40 +14,70 @@ pub struct IpGeolocationApi {
 }
 
 impl IpGeolocationApi {
-    pub fn new(http: HttpClient) -> Self { Self { http } }
+    pub fn new(http: HttpClient) -> Self {
+        Self { http }
+    }
 
     /// Returns geolocation data for an IP address. Pass `None` to use the caller's IP.
     pub fn get(&self, ip: Option<&str>, locality_language: &str) -> Result<IpGeolocationResponse> {
-        self.http.get("ip-geolocation", params(ip, locality_language))
+        self.http
+            .get("ip-geolocation", params(ip, locality_language))
     }
 
     /// Returns geolocation including confidence area polygon(s).
-    pub fn get_with_confidence_area(&self, ip: Option<&str>, locality_language: &str) -> Result<IpGeolocationWithConfidenceAreaResponse> {
-        self.http.get("ip-geolocation-with-confidence", params(ip, locality_language))
+    pub fn get_with_confidence_area(
+        &self,
+        ip: Option<&str>,
+        locality_language: &str,
+    ) -> Result<IpGeolocationWithConfidenceAreaResponse> {
+        self.http.get(
+            "ip-geolocation-with-confidence",
+            params(ip, locality_language),
+        )
     }
 
     /// Returns full geolocation including confidence area and hazard report.
-    pub fn get_full(&self, ip: Option<&str>, locality_language: &str) -> Result<IpGeolocationFullResponse> {
-        self.http.get("ip-geolocation-full", params(ip, locality_language))
+    pub fn get_full(
+        &self,
+        ip: Option<&str>,
+        locality_language: &str,
+    ) -> Result<IpGeolocationFullResponse> {
+        self.http
+            .get("ip-geolocation-full", params(ip, locality_language))
     }
 
     /// Returns country information for an IP address.
-    pub fn get_country_by_ip(&self, ip: Option<&str>, locality_language: &str) -> Result<CountryByIpResponse> {
-        self.http.get("country-by-ip", params(ip, locality_language))
+    pub fn get_country_by_ip(
+        &self,
+        ip: Option<&str>,
+        locality_language: &str,
+    ) -> Result<CountryByIpResponse> {
+        self.http
+            .get("country-by-ip", params(ip, locality_language))
     }
 
     /// Returns detailed information about a country by ISO code.
-    pub fn get_country_info(&self, country_code: &str, locality_language: &str) -> Result<CountryInfo> {
+    pub fn get_country_info(
+        &self,
+        country_code: &str,
+        locality_language: &str,
+    ) -> Result<CountryInfo> {
         let mut p = HashMap::new();
         p.insert("code".to_string(), country_code.to_string());
-        p.insert("localityLanguage".to_string(), locality_language.to_string());
+        p.insert(
+            "localityLanguage".to_string(),
+            locality_language.to_string(),
+        );
         self.http.get("country-info", p)
     }
 
     /// Returns a list of all countries with full details.
     pub fn get_all_countries(&self, locality_language: &str) -> Result<Vec<CountryInfo>> {
         let mut p = HashMap::new();
-        p.insert("localityLanguage".to_string(), locality_language.to_string());
+        p.insert(
+            "localityLanguage".to_string(),
+            locality_language.to_string(),
+        );
         self.http.get("countries", p)
     }
 
@@ -65,15 +95,25 @@ impl IpGeolocationApi {
     pub fn get_asn_info(&self, asn: &str, locality_language: &str) -> Result<AsnInfoResponse> {
         let mut p = HashMap::new();
         p.insert("asn".to_string(), asn.to_string());
-        p.insert("localityLanguage".to_string(), locality_language.to_string());
+        p.insert(
+            "localityLanguage".to_string(),
+            locality_language.to_string(),
+        );
         self.http.get("asn-info", p)
     }
 
     /// Returns detailed network information for an IP address.
-    pub fn get_network_by_ip(&self, ip: &str, locality_language: &str) -> Result<NetworkByIpResponse> {
+    pub fn get_network_by_ip(
+        &self,
+        ip: &str,
+        locality_language: &str,
+    ) -> Result<NetworkByIpResponse> {
         let mut p = HashMap::new();
         p.insert("ip".to_string(), ip.to_string());
-        p.insert("localityLanguage".to_string(), locality_language.to_string());
+        p.insert(
+            "localityLanguage".to_string(),
+            locality_language.to_string(),
+        );
         self.http.get("network-by-ip", p)
     }
 
@@ -99,13 +139,20 @@ impl IpGeolocationApi {
 
 fn params(ip: Option<&str>, locality_language: &str) -> HashMap<String, String> {
     let mut p = HashMap::new();
-    if let Some(ip) = ip { p.insert("ip".to_string(), ip.to_string()); }
-    p.insert("localityLanguage".to_string(), locality_language.to_string());
+    if let Some(ip) = ip {
+        p.insert("ip".to_string(), ip.to_string());
+    }
+    p.insert(
+        "localityLanguage".to_string(),
+        locality_language.to_string(),
+    );
     p
 }
 
 fn opt_ip(ip: Option<&str>) -> HashMap<String, String> {
     let mut p = HashMap::new();
-    if let Some(ip) = ip { p.insert("ip".to_string(), ip.to_string()); }
+    if let Some(ip) = ip {
+        p.insert("ip".to_string(), ip.to_string());
+    }
     p
 }

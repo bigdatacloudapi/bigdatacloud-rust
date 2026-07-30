@@ -33,7 +33,11 @@ impl fmt::Display for Error {
                     "BigDataCloud API error {} on '{}': {}",
                     status_code, endpoint, d
                 ),
-                None => write!(f, "BigDataCloud API error {} on '{}'", status_code, endpoint),
+                None => write!(
+                    f,
+                    "BigDataCloud API error {} on '{}'",
+                    status_code, endpoint
+                ),
             },
             Error::Http(e) => write!(f, "HTTP error: {}", e),
             Error::Json(e) => write!(f, "JSON error: {}", e),
@@ -44,11 +48,15 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 impl From<reqwest::Error> for Error {
-    fn from(e: reqwest::Error) -> Self { Error::Http(e) }
+    fn from(e: reqwest::Error) -> Self {
+        Error::Http(e)
+    }
 }
 
 impl From<serde_json::Error> for Error {
-    fn from(e: serde_json::Error) -> Self { Error::Json(e) }
+    fn from(e: serde_json::Error) -> Self {
+        Error::Json(e)
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

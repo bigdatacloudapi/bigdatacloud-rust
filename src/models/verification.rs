@@ -1,5 +1,5 @@
-use serde::Deserialize;
 use super::common::CountryInfo;
+use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -1,7 +1,7 @@
-use std::env;
-use crate::http_client::HttpClient;
-use crate::api::{IpGeolocationApi, ReverseGeocodingApi, VerificationApi, NetworkEngineeringApi};
+use crate::api::{IpGeolocationApi, NetworkEngineeringApi, ReverseGeocodingApi, VerificationApi};
 use crate::error::{Error, Result};
+use crate::http_client::HttpClient;
+use std::env;
 
 /// Official Rust client for BigDataCloud APIs.
 ///
@@ -51,7 +51,8 @@ impl Client {
             status_code: 0,
             endpoint: "Client::from_environment".to_string(),
             body: "BIGDATACLOUD_API_KEY environment variable is not set. \
-                   Set it with: export BIGDATACLOUD_API_KEY=your-key-here".to_string(),
+                   Set it with: export BIGDATACLOUD_API_KEY=your-key-here"
+                .to_string(),
             description: None,
         })?;
         Self::new(key)
