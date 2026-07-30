@@ -8,6 +8,10 @@ pub enum Error {
         status_code: u16,
         endpoint: String,
         body: String,
+        /// The API's own `description` field, when present.
+        /// BigDataCloud REST errors are shaped `{"status":403,"description":"..."}` —
+        /// e.g. "access denied or your quota limit has been exceeded".
+        description: Option<String>,
     },
     /// A network or transport error occurred.
     Http(reqwest::Error),
@@ -18,8 +22,19 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Api { status_code, endpoint, .. } =>
-                write!(f, "BigDataCloud API error {} on '{}'", status_code, endpoint),
+            Error::Api {
+                status_code,
+                endpoint,
+                description,
+                ..
+            } => match description {
+                Some(d) => write!(
+                    f,
+                    "BigDataCloud API error {} on '{}': {}",
+                    status_code, endpoint, d
+                ),
+                None => write!(f, "BigDataCloud API error {} on '{}'", status_code, endpoint),
+            },
             Error::Http(e) => write!(f, "HTTP error: {}", e),
             Error::Json(e) => write!(f, "JSON error: {}", e),
         }

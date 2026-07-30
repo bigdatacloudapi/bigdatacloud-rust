@@ -33,6 +33,7 @@ impl Client {
                 status_code: 0,
                 endpoint: "Client::new".to_string(),
                 body: "API key must not be empty".to_string(),
+                description: None,
             });
         }
         let http = HttpClient::new(key);
@@ -51,6 +52,7 @@ impl Client {
             endpoint: "Client::from_environment".to_string(),
             body: "BIGDATACLOUD_API_KEY environment variable is not set. \
                    Set it with: export BIGDATACLOUD_API_KEY=your-key-here".to_string(),
+            description: None,
         })?;
         Self::new(key)
     }
