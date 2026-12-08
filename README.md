@@ -1,91 +1,183 @@
-# BigDataCloud Rust SDK
+# bigdatacloud
 
-[![Crates.io](https://img.shields.io/crates/v/bigdatacloud)](https://crates.io/crates/bigdatacloud)
-[![Docs.rs](https://docs.rs/bigdatacloud/badge.svg)](https://docs.rs/bigdatacloud)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![crates.io](https://img.shields.io/crates/v/bigdatacloud.svg)](https://crates.io/crates/bigdatacloud)
+[![docs.rs](https://docs.rs/bigdatacloud/badge.svg)](https://docs.rs/bigdatacloud)
+[![CI](https://github.com/bigdatacloudapi/bigdatacloud-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/bigdatacloudapi/bigdatacloud-rust/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Official Rust SDK for [BigDataCloud](https://www.bigdatacloud.com) APIs. Strongly-typed client for IP Geolocation, Reverse Geocoding, Phone & Email Verification, and Network Engineering.
+Official Rust client for the [BigDataCloud](https://www.bigdatacloud.com) APIs: IP geolocation, reverse geocoding, phone and email verification, and network engineering.
 
-## Installation
+## Get an API key
 
-Add to your `Cargo.toml`:
+Create a key from the [BigDataCloud account page](https://www.bigdatacloud.com/login). The free tier is enough to try every method in this crate.
+
+## Install
 
 ```toml
 [dependencies]
-bigdatacloud = "1.0.0"
+bigdatacloud = "2.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-## API Key
+The crate requires Rust 1.88. HTTP uses [reqwest](https://docs.rs/reqwest) with rustls, so a Linux build does not need OpenSSL headers.
 
-Get a free API key at [bigdatacloud.com/login](https://www.bigdatacloud.com/login). No credit card required.
+A synchronous client is available behind the `blocking` feature. It uses the same rustls stack:
 
-```bash
-export BIGDATACLOUD_API_KEY=your-key-here
+```toml
+bigdatacloud = { version = "2.0", features = ["blocking"] }
 ```
 
-## Quick Start
+## Quick start
 
 ```rust
-use bigdatacloud::Client;
-
-fn main() {
-    // Reads BIGDATACLOUD_API_KEY from environment
-    let client = Client::from_environment().unwrap();
-
-    // IP Geolocation
-    let geo = client.ip_geolocation.get(Some("1.1.1.1"), "en").unwrap();
-    let loc = geo.location.unwrap();
-    let country = geo.country.unwrap();
-    println!("{}, {}", loc.city.unwrap_or_default(), country.name.unwrap_or_default());
-
-    // Reverse Geocoding
-    let place = client.reverse_geocoding.reverse_geocode(-33.87, 151.21, "en").unwrap();
-    println!("{}, {}", place.city.unwrap_or_default(), place.country_name.unwrap_or_default());
-
-    // Phone Validation — country code is required
-    let phone = client.verification.validate_phone("+61412345678", "AU").unwrap();
-    println!("Valid: {}, Type: {}", phone.is_valid.unwrap_or_default(), phone.line_type.unwrap_or_default());
-
-    // Email Verification
-    let email = client.verification.verify_email("user@example.com").unwrap();
-    println!("Valid: {}, Disposable: {}", email.is_valid.unwrap_or_default(), email.is_disposable.unwrap_or_default());
+#[tokio::main]
+async fn main() -> bigdatacloud::Result<()> {
+    let client = bigdatacloud::Client::from_environment()?;
+    let geo = client.ip_geolocation.get(Some("54.91.86.70"), "en").await?;
+    println!("{:?}", geo.country);
+    Ok(())
 }
 ```
 
-## Confidence Area
+`from_environment` reads `BIGDATACLOUD_API_KEY`. An empty or missing key fails before any request is sent.
 
-The `confidence_area` field may encode multiple polygons. Use the helper:
+## Authentication
+
+The client sends the key in the `x-bdc-key` header on every request. The key is never placed in the query string, and error text keeps at most the first four characters.
+
+Use this crate from your server. A browser or mobile app should call a keyless client-side package instead, such as [bigdatacloud-reverse-geocode-client](https://www.bigdatacloud.com/free-api) or [@bigdatacloudapi/react-reverse-geocode-client](https://www.bigdatacloud.com/free-api). See the [free client-side APIs](https://www.bigdatacloud.com/free-api).
+
+`Client::builder()` sets the base URL (default `https://api-bdc.net`), a 30 second timeout, up to two retries on network failures and 500, 502, 503 and 504, and an optional `reqwest::Client`. Retries use exponential backoff with jitter and apply only to idempotent GET requests. A custom client must already be configured for rustls if you need that backend.
+
+The synchronous client has the same methods and the same header:
 
 ```rust
-use bigdatacloud::confidence_area::split_into_polygons;
+let client = bigdatacloud::blocking::Client::from_environment()?;
+let geo = client.ip_geolocation.get(Some("54.91.86.70"), "en")?;
+```
 
-let geo = client.ip_geolocation.get_with_confidence_area(Some("1.1.1.1"), "en").unwrap();
-let points = geo.confidence_area.as_deref().unwrap_or(&[]);
-let polygons = split_into_polygons(points);
-for (i, ring) in polygons.iter().enumerate() {
-    println!("Ring {}: {} points", i + 1, ring.len());
+Do not call the synchronous client from inside a Tokio runtime.
+
+## Endpoints
+
+Groups are fields on `Client`: `ip_geolocation`, `network_engineering`, `verification` and `reverse_geocoding`. Pass `None` for an optional IP to let the API use the caller address. Optional parameters are omitted when you leave them unset, except `batchSize` and `offset` on the two ASN paging methods, which default to 10 and 0.
+
+| Group | Method | Endpoint | Docs |
+|---|---|---|---|
+| ipGeolocation | `get_asn_info` | `/data/asn-info` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/asn-short-info-api) |
+| ipGeolocation | `get_country_by_ip` | `/data/country-by-ip` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/country-by-ip-address-api) |
+| ipGeolocation | `get_country_info` | `/data/country-info` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/country-info-api) |
+| ipGeolocation | `get_hazard_report` | `/data/hazard-report` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/hazard-report-api) |
+| ipGeolocation | `get` | `/data/ip-geolocation` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/ip-address-geolocation-api) |
+| ipGeolocation | `get_full` | `/data/ip-geolocation-full` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/ip-address-geolocation-with-confidence-area-and-hazard-report-api) |
+| ipGeolocation | `get_with_confidence_area` | `/data/ip-geolocation-with-confidence` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/ip-address-geolocation-with-confidence-area-api) |
+| ipGeolocation | `get_network_by_ip` | `/data/network-by-ip` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/network-by-ip-address-api) |
+| ipGeolocation | `get_timezone_by_ip` | `/data/timezone-by-ip` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/timezone-by-ip-address-api) |
+| ipGeolocation | `get_timezone_by_iana_id` | `/data/timezone-info` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/timezone-info-api) |
+| ipGeolocation | `parse_user_agent` | `/data/user-agent-info` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/user-agent-parser-api) |
+| ipGeolocation | `get_user_risk` | `/data/user-risk` | [docs](https://www.bigdatacloud.com/docs/ip-geolocation/user-risk-api) |
+| networkEngineering | `get_asn_info_full` | `/data/asn-info-full` | [docs](https://www.bigdatacloud.com/docs/network-engineering/asn-info-extended-api) |
+| networkEngineering | `get_receiving_from` | `/data/asn-info-receiving-from` | [docs](https://www.bigdatacloud.com/docs/network-engineering/asn-info-receiving-from) |
+| networkEngineering | `get_transit_to` | `/data/asn-info-transit-to` | [docs](https://www.bigdatacloud.com/docs/network-engineering/asn-info-transit-to) |
+| networkEngineering | `get_asn_rank_list` | `/data/asn-rank-list` | [docs](https://www.bigdatacloud.com/docs/network-engineering/asn-rank-list) |
+| networkEngineering | `get_bgp_prefixes` | `/data/prefixes-list` | [docs](https://www.bigdatacloud.com/docs/network-engineering/bgp-active-prefixes-api) |
+| networkEngineering | `get_address_space_stats_ipv4` | `/data/address-space-stats-ipv4` | [docs](https://www.bigdatacloud.com/docs/network-engineering/ipv4-address-space-monitoring-api) |
+| networkEngineering | `get_networks_by_cidr` | `/data/network-by-cidr` | [docs](https://www.bigdatacloud.com/docs/network-engineering/networks-by-cidr-api) |
+| networkEngineering | `get_tor_exit_nodes` | `/data/tor-exit-nodes-list` | [docs](https://www.bigdatacloud.com/docs/network-engineering/tor-exit-nodes-geolocated-api) |
+| verification | `verify_email` | `/data/email-verify` | [docs](https://www.bigdatacloud.com/docs/phone-email-verification/email-verify-api) |
+| verification | `validate_phone` | `/data/phone-number-validate` | [docs](https://www.bigdatacloud.com/docs/phone-email-verification/phone-number-validation-api) |
+| verification | `validate_phone_by_ip` | `/data/phone-number-validate-by-ip` | [docs](https://www.bigdatacloud.com/docs/phone-email-verification/phone-number-validation-by-ip-address-api) |
+| reverseGeocoding | `reverse_geocode` | `/data/reverse-geocode` | [docs](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-to-city-api) |
+| reverseGeocoding | `reverse_geocode_with_timezone` | `/data/reverse-geocode-with-timezone` | [docs](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-with-timezone) |
+| reverseGeocoding | `get_timezone_by_location` | `/data/timezone-by-location` | [docs](https://www.bigdatacloud.com/docs/reverse-geocoding/timezone-by-location-api) |
+
+`client.request("/data/some-future-endpoint", &[("ip", "54.91.86.70")])` returns the JSON body for a keyed path under `/data/` that does not have a typed method yet.
+
+## Recipes
+
+Confidence area. A ring closes when its first point repeats. `split_into_polygons` returns each ring:
+
+```rust
+let geo = client.ip_geolocation.get_with_confidence_area(Some("54.91.86.70"), "en").await?;
+let rings = bigdatacloud::confidence_area::split_into_polygons(
+    geo.confidence_area.as_deref().unwrap_or(&[]),
+);
+```
+
+Paging. `get_receiving_from` and `get_transit_to` always send `batchSize` and `offset`. Pass `None` to use 10 and 0. Walk `offset` forward by the page size until the page is shorter than `batchSize`:
+
+```rust
+let page = client
+    .network_engineering
+    .get_receiving_from("AS14618", Some(10), Some(0), "en")
+    .await?;
+```
+
+Hazard report. Every documented flag is a nullable boolean, including `is_anycast`. A missing flag stays `None`:
+
+```rust
+let report = client.ip_geolocation.get_hazard_report(Some("54.91.86.70")).await?;
+if report.is_known_as_tor_server == Some(true) {
+    println!("Tor exit");
 }
 ```
 
-## Available APIs
+Reverse geocode. Latitude is −90 to 90 and longitude is −180 to 180. The client checks that range before sending the request:
 
-| Client | Methods |
-|--------|---------|
-| `client.ip_geolocation` | `get`, `get_with_confidence_area`, `get_full`, `get_country_by_ip`, `get_country_info`, `get_all_countries`, `get_hazard_report`, `get_user_risk`, `get_asn_info`, `get_network_by_ip`, `get_timezone_by_iana_id`, `get_timezone_by_ip`, `parse_user_agent` |
-| `client.reverse_geocoding` | `reverse_geocode`, `reverse_geocode_with_timezone`, `get_timezone_by_location` |
-| `client.verification` | `validate_phone`, `validate_phone_by_ip`, `verify_email` |
-| `client.network_engineering` | `get_asn_info_full`, `get_receiving_from`, `get_transit_to`, `get_bgp_prefixes`, `get_networks_by_cidr`, `get_asn_rank_list`, `get_tor_exit_nodes` |
-
-## Running Examples
-
-```bash
-export BIGDATACLOUD_API_KEY=your-key-here
-cargo run --example ip_geolocation
-cargo run --example reverse_geocoding
-cargo run --example verification
-cargo run --example network_engineering
+```rust
+let place = client
+    .reverse_geocoding
+    .reverse_geocode(-34.93129, 138.59669, "en")
+    .await?;
 ```
 
-## License
+## Errors
 
-MIT — see [LICENSE](LICENSE).
+| Kind | When |
+|---|---|
+| `Configuration` | The key is missing or empty, or a caller-supplied value fails a local check |
+| `InvalidKey` | HTTP 403 and the body says the key is invalid or unauthorised |
+| `QuotaExceeded` | HTTP 403 and the body says the monthly allowance has been reached |
+| `AccessDenied` | HTTP 403 for any other reason |
+| `NotFound` | HTTP 404 |
+| `InvalidRequest` | HTTP 400, 401 or 405 |
+| `Server` | HTTP 500 and above, after retries |
+| `Network` | The connection failed, after retries |
+| `Decode` | The body was not the JSON this method expects |
+
+```rust
+match client.ip_geolocation.get(Some("54.91.86.70"), "en").await {
+    Ok(geo) => println!("{:?}", geo.ip),
+    Err(err) => eprintln!("{} {:?}", err.kind(), err.status()),
+}
+```
+
+`err.description()` is safe to log. `err.body()` is the response with the key redacted, for debugging.
+
+## Unknown response fields
+
+Every response struct keeps fields this version does not name. `extra` holds unknown keys on that object, and `raw()` is the original JSON. A future field arrives in both places without a crate update. Nested objects have their own `extra` map. Booleans and numbers are `Option`, so a missing value stays `None`.
+
+## Versioning
+
+This crate follows [Semantic Versioning](https://semver.org). 2.0.0 makes the client async, sends the key as a header, and completes the public endpoint set. See [CHANGELOG.md](CHANGELOG.md).
+
+## Support
+
+Questions and bug reports: [support@bigdatacloud.com](mailto:support@bigdatacloud.com).
+
+## Licence
+
+[MIT](LICENSE) © BigDataCloud Pty Ltd.
+
+## Contributing
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets --features blocking
+python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs examples --docs tests
+cargo publish --dry-run
+```
+
+Live tests call the production API and run only when `BIGDATACLOUD_API_KEY` is set. `cargo test` skips them otherwise.
