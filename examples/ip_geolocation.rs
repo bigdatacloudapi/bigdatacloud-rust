@@ -4,7 +4,7 @@
 use bigdatacloud::confidence_area::split_into_polygons;
 use bigdatacloud::{Client, EXAMPLE_ASN, EXAMPLE_IP, EXAMPLE_TIME_ZONE};
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> bigdatacloud::Result<()> {
     let client = Client::from_environment()?;
 

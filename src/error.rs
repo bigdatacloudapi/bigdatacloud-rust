@@ -8,22 +8,20 @@ use std::fmt;
 pub enum ErrorKind {
     /// No API key, or an argument rejected before a request was sent.
     Configuration,
-    /// HTTP 403 whose description indicates a missing, invalid or unauthorised key.
+    /// HTTP 403 with the generic access-denied sentence for a missing, invalid, blacklisted or not-entitled key.
     InvalidKey,
-    /// HTTP 403 whose description indicates the monthly quota or limit was exceeded.
+    /// HTTP 403 whose description contains both "monthly" and "reached".
     QuotaExceeded,
-    /// HTTP 403 whose description matches neither an invalid key nor a quota limit.
+    /// Any other HTTP 403.
     AccessDenied,
     /// HTTP 404.
     NotFound,
     /// HTTP 400, 401 or 405, including an invalid IP address or coordinates.
     InvalidRequest,
-    /// HTTP 5xx after retries.
+    /// HTTP 5xx after retries, or a body that is not the JSON this method expects.
     Server,
     /// Connection failure or timeout.
     Network,
-    /// The response was not JSON, or it did not match the documented shape.
-    Decode,
 }
 
 impl fmt::Display for ErrorKind {
@@ -37,14 +35,13 @@ impl fmt::Display for ErrorKind {
             ErrorKind::InvalidRequest => "InvalidRequest",
             ErrorKind::Server => "Server",
             ErrorKind::Network => "Network",
-            ErrorKind::Decode => "Decode",
         })
     }
 }
 
 /// Error returned by the client.
 ///
-/// The API key is never included in [`Display`], [`Debug`](std::fmt::Debug),
+/// The API key is never included in [`fmt::Display`], [`fmt::Debug`],
 /// [`Error::body`] or [`Error::description`].
 #[derive(Debug)]
 pub struct Error {
@@ -94,7 +91,7 @@ impl Error {
         source: Option<Box<dyn std::error::Error + Send + Sync>>,
     ) -> Self {
         Self {
-            kind: ErrorKind::Decode,
+            kind: ErrorKind::Server,
             message: message.into(),
             status: Some(status),
             description: None,
@@ -167,13 +164,6 @@ impl fmt::Display for Error {
                     )
                 }
             }
-            ErrorKind::Decode => write!(
-                f,
-                "BigDataCloud could not decode {} (HTTP {}): {}",
-                self.endpoint,
-                self.status.unwrap_or(0),
-                self.message
-            ),
             _ => match (&self.status, &self.description) {
                 (Some(status), Some(description)) => write!(
                     f,
@@ -207,15 +197,12 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 /// Classify an HTTP status using the response description.
 ///
-/// 403 is special. The authentication docs use one sentence for a missing or
-/// invalid key ("access denied or your quota limit has been exceeded") and a
-/// different sentence when the monthly allowance is spent ("the maximum
-/// allowed amount of monthly api requests has been reached"). The shared
-/// invalid-key sentence contains the words quota, limit and exceeded, so those
-/// words alone must not win when the sentence is the documented access-denied
-/// form. A description that actually says the allowance was reached, or that
-/// uses quota/limit/exceed without also being an access-denied or key message,
-/// is [`ErrorKind::QuotaExceeded`].
+/// 403 is special. A description that contains both "monthly" and "reached"
+/// is the spent monthly allowance ([`ErrorKind::QuotaExceeded`]). The generic
+/// sentence "access denied or your quota limit has been exceeded" is an
+/// invalid, missing, blacklisted or not-entitled key ([`ErrorKind::InvalidKey`]).
+/// The word "quota" on its own is not enough. Every other 403 is
+/// [`ErrorKind::AccessDenied`].
 pub(crate) fn kind_for_status(status: u16, description: &str) -> ErrorKind {
     match status {
         400 | 401 | 405 => ErrorKind::InvalidRequest,
@@ -230,29 +217,13 @@ pub(crate) fn kind_for_status(status: u16, description: &str) -> ErrorKind {
 
 fn classify_forbidden(description: &str) -> ErrorKind {
     let text = description.to_ascii_lowercase();
-    if quota_reached(&text) {
+    if text.contains("monthly") && text.contains("reached") {
         return ErrorKind::QuotaExceeded;
     }
-    let quota_words = contains_any(&text, &["quota", "limit", "exceed"]);
-    let key_words = contains_any(&text, &["key", "unauthori", "access denied"]);
-    if quota_words && !key_words {
-        return ErrorKind::QuotaExceeded;
-    }
-    if key_words {
+    if text.contains("access denied or your quota limit has been exceeded") {
         return ErrorKind::InvalidKey;
     }
     ErrorKind::AccessDenied
-}
-
-fn quota_reached(text: &str) -> bool {
-    text.contains("maximum allowed")
-        || text.contains("has been reached")
-        || text.contains("try again")
-        || (text.contains("monthly") && contains_any(text, &["quota", "limit", "exceed"]))
-}
-
-fn contains_any(text: &str, needles: &[&str]) -> bool {
-    needles.iter().any(|needle| text.contains(needle))
 }
 
 fn response_description(body: &str) -> Option<String> {
@@ -299,18 +270,28 @@ mod tests {
         );
         assert_eq!(
             kind_for_status(403, "quota exceeded"),
-            ErrorKind::QuotaExceeded
+            ErrorKind::AccessDenied
         );
         assert_eq!(
             kind_for_status(403, "monthly limit exceeded"),
+            ErrorKind::AccessDenied
+        );
+        assert_eq!(
+            kind_for_status(403, "the monthly quota has been reached"),
             ErrorKind::QuotaExceeded
         );
         assert_eq!(
             kind_for_status(403, "invalid api key"),
-            ErrorKind::InvalidKey
+            ErrorKind::AccessDenied
         );
-        assert_eq!(kind_for_status(403, "Unauthorised"), ErrorKind::InvalidKey);
-        assert_eq!(kind_for_status(403, "access denied"), ErrorKind::InvalidKey);
+        assert_eq!(
+            kind_for_status(403, "Unauthorised"),
+            ErrorKind::AccessDenied
+        );
+        assert_eq!(
+            kind_for_status(403, "access denied"),
+            ErrorKind::AccessDenied
+        );
         assert_eq!(kind_for_status(403, "forbidden"), ErrorKind::AccessDenied);
         assert_eq!(kind_for_status(403, ""), ErrorKind::AccessDenied);
         assert_eq!(kind_for_status(404, "missing"), ErrorKind::NotFound);
@@ -344,12 +325,13 @@ mod tests {
         let err = Error::from_response(
             "/data/ip-geolocation",
             403,
-            r#"{"status":403,"description":"invalid api key"}"#.to_string(),
+            r#"{"status":403,"description":"access denied or your quota limit has been exceeded"}"#
+                .to_string(),
         );
         let rendered = err.to_string();
         assert_eq!(err.kind(), ErrorKind::InvalidKey);
         assert!(rendered.contains("403"));
-        assert!(rendered.contains("invalid api key"));
+        assert!(rendered.contains("access denied or your quota limit has been exceeded"));
         assert!(rendered.contains("/data/ip-geolocation"));
         assert!(!rendered.contains("status"));
     }

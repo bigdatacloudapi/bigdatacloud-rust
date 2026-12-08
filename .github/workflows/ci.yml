@@ -20,7 +20,7 @@ jobs:
       matrix:
         rust: ["1.88.0", stable]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: ${{ matrix.rust }}
@@ -35,7 +35,9 @@ jobs:
         run: cargo test --all-targets --features blocking
       - name: Coverage check
         if: matrix.rust == 'stable'
-        run: python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs examples --docs tests
+        run: |
+          python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs examples --docs tests
+          python3 scripts/sdk_coverage_check.py --self-test --manifest endpoints.json
 
   live:
     name: live
@@ -45,7 +47,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: stable

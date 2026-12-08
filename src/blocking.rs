@@ -71,13 +71,11 @@ impl Client {
 
     /// See [`crate::Client::request`].
     pub fn request(&self, path: &str, params: &[(&str, &str)]) -> Result<Value> {
-        self.runtime
-            .handle()
-            .block_on(self.inner.request(path, params))
+        self.runtime.block_on(self.inner.request(path, params))
     }
 
     fn from_async(inner: crate::Client) -> Result<Self> {
-        let runtime = tokio::runtime::Builder::new_multi_thread()
+        let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|err| {
@@ -153,9 +151,7 @@ pub struct IpGeolocationApi {
 impl IpGeolocationApi {
     /// See [`crate::api::IpGeolocationApi::get`].
     pub fn get(&self, ip: Option<&str>, locality_language: &str) -> Result<IpGeolocationResponse> {
-        self.runtime
-            .handle()
-            .block_on(self.inner.get(ip, locality_language))
+        self.runtime.block_on(self.inner.get(ip, locality_language))
     }
 
     /// See [`crate::api::IpGeolocationApi::get_with_confidence_area`].
@@ -165,7 +161,6 @@ impl IpGeolocationApi {
         locality_language: &str,
     ) -> Result<IpGeolocationWithConfidenceAreaResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.get_with_confidence_area(ip, locality_language))
     }
 
@@ -176,7 +171,6 @@ impl IpGeolocationApi {
         locality_language: &str,
     ) -> Result<IpGeolocationFullResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.get_full(ip, locality_language))
     }
 
@@ -187,33 +181,28 @@ impl IpGeolocationApi {
         locality_language: &str,
     ) -> Result<CountryByIpResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.get_country_by_ip(ip, locality_language))
     }
 
     /// See [`crate::api::IpGeolocationApi::get_country_info`].
     pub fn get_country_info(&self, code: &str, locality_language: &str) -> Result<Country> {
         self.runtime
-            .handle()
             .block_on(self.inner.get_country_info(code, locality_language))
     }
 
     /// See [`crate::api::IpGeolocationApi::get_hazard_report`].
     pub fn get_hazard_report(&self, ip: Option<&str>) -> Result<HazardReport> {
-        self.runtime
-            .handle()
-            .block_on(self.inner.get_hazard_report(ip))
+        self.runtime.block_on(self.inner.get_hazard_report(ip))
     }
 
     /// See [`crate::api::IpGeolocationApi::get_user_risk`].
     pub fn get_user_risk(&self, ip: Option<&str>) -> Result<UserRisk> {
-        self.runtime.handle().block_on(self.inner.get_user_risk(ip))
+        self.runtime.block_on(self.inner.get_user_risk(ip))
     }
 
     /// See [`crate::api::IpGeolocationApi::get_asn_info`].
     pub fn get_asn_info(&self, asn: &str, locality_language: &str) -> Result<AsnInfoResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.get_asn_info(asn, locality_language))
     }
 
@@ -224,7 +213,6 @@ impl IpGeolocationApi {
         locality_language: &str,
     ) -> Result<NetworkByIpResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.get_network_by_ip(ip, locality_language))
     }
 
@@ -234,7 +222,7 @@ impl IpGeolocationApi {
         time_zone_id: &str,
         utc_reference: Option<i64>,
     ) -> Result<TimezoneResponse> {
-        self.runtime.handle().block_on(
+        self.runtime.block_on(
             self.inner
                 .get_timezone_by_iana_id(time_zone_id, utc_reference),
         )
@@ -247,14 +235,12 @@ impl IpGeolocationApi {
         utc_reference: Option<i64>,
     ) -> Result<TimezoneResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.get_timezone_by_ip(ip, utc_reference))
     }
 
     /// See [`crate::api::IpGeolocationApi::parse_user_agent`].
     pub fn parse_user_agent(&self, user_agent_raw: &str) -> Result<UserAgentResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.parse_user_agent(user_agent_raw))
     }
 }
@@ -274,11 +260,10 @@ impl NetworkEngineeringApi {
         locality_language: &str,
         peers_cap: Option<u32>,
     ) -> Result<AsnInfoFullResponse> {
-        self.runtime.handle().block_on(self.inner.get_asn_info_full(
-            asn,
-            locality_language,
-            peers_cap,
-        ))
+        self.runtime.block_on(
+            self.inner
+                .get_asn_info_full(asn, locality_language, peers_cap),
+        )
     }
 
     /// See [`crate::api::NetworkEngineeringApi::get_receiving_from`].
@@ -289,12 +274,12 @@ impl NetworkEngineeringApi {
         offset: Option<u32>,
         locality_language: &str,
     ) -> Result<AsnReceivingFromResponse> {
-        self.runtime
-            .handle()
-            .block_on(
-                self.inner
-                    .get_receiving_from(asn, batch_size, offset, locality_language),
-            )
+        self.runtime.block_on(self.inner.get_receiving_from(
+            asn,
+            batch_size,
+            offset,
+            locality_language,
+        ))
     }
 
     /// See [`crate::api::NetworkEngineeringApi::get_transit_to`].
@@ -305,12 +290,10 @@ impl NetworkEngineeringApi {
         offset: Option<u32>,
         locality_language: &str,
     ) -> Result<AsnTransitToResponse> {
-        self.runtime.handle().block_on(self.inner.get_transit_to(
-            asn,
-            batch_size,
-            offset,
-            locality_language,
-        ))
+        self.runtime.block_on(
+            self.inner
+                .get_transit_to(asn, batch_size, offset, locality_language),
+        )
     }
 
     /// See [`crate::api::NetworkEngineeringApi::get_asn_rank_list`].
@@ -318,9 +301,7 @@ impl NetworkEngineeringApi {
         &self,
         query: Option<&AsnRankQuery<'_>>,
     ) -> Result<AsnRankListResponse> {
-        self.runtime
-            .handle()
-            .block_on(self.inner.get_asn_rank_list(query))
+        self.runtime.block_on(self.inner.get_asn_rank_list(query))
     }
 
     /// See [`crate::api::NetworkEngineeringApi::get_bgp_prefixes`].
@@ -328,15 +309,12 @@ impl NetworkEngineeringApi {
         &self,
         query: Option<&BgpPrefixQuery<'_>>,
     ) -> Result<PrefixesListResponse> {
-        self.runtime
-            .handle()
-            .block_on(self.inner.get_bgp_prefixes(query))
+        self.runtime.block_on(self.inner.get_bgp_prefixes(query))
     }
 
     /// See [`crate::api::NetworkEngineeringApi::get_address_space_stats_ipv4`].
     pub fn get_address_space_stats_ipv4(&self) -> Result<AddressSpaceStatsIpv4> {
         self.runtime
-            .handle()
             .block_on(self.inner.get_address_space_stats_ipv4())
     }
 
@@ -347,7 +325,6 @@ impl NetworkEngineeringApi {
         query: Option<&NetworkByCidrQuery<'_>>,
     ) -> Result<NetworkByCidrResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.get_networks_by_cidr(cidr, query))
     }
 
@@ -356,9 +333,7 @@ impl NetworkEngineeringApi {
         &self,
         query: Option<&TorExitQuery<'_>>,
     ) -> Result<TorExitNodesResponse> {
-        self.runtime
-            .handle()
-            .block_on(self.inner.get_tor_exit_nodes(query))
+        self.runtime.block_on(self.inner.get_tor_exit_nodes(query))
     }
 }
 
@@ -377,11 +352,10 @@ impl VerificationApi {
         country_code: &str,
         locality_language: Option<&str>,
     ) -> Result<PhoneValidationResponse> {
-        self.runtime.handle().block_on(self.inner.validate_phone(
-            number,
-            country_code,
-            locality_language,
-        ))
+        self.runtime.block_on(
+            self.inner
+                .validate_phone(number, country_code, locality_language),
+        )
     }
 
     /// See [`crate::api::VerificationApi::validate_phone_by_ip`].
@@ -391,18 +365,15 @@ impl VerificationApi {
         ip: Option<&str>,
         locality_language: Option<&str>,
     ) -> Result<PhoneValidationResponse> {
-        self.runtime
-            .handle()
-            .block_on(
-                self.inner
-                    .validate_phone_by_ip(number, ip, locality_language),
-            )
+        self.runtime.block_on(
+            self.inner
+                .validate_phone_by_ip(number, ip, locality_language),
+        )
     }
 
     /// See [`crate::api::VerificationApi::verify_email`].
     pub fn verify_email(&self, email_address: &str) -> Result<EmailVerificationResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.verify_email(email_address))
     }
 }
@@ -422,11 +393,10 @@ impl ReverseGeocodingApi {
         longitude: f64,
         locality_language: &str,
     ) -> Result<ReverseGeocodeResponse> {
-        self.runtime.handle().block_on(self.inner.reverse_geocode(
-            latitude,
-            longitude,
-            locality_language,
-        ))
+        self.runtime.block_on(
+            self.inner
+                .reverse_geocode(latitude, longitude, locality_language),
+        )
     }
 
     /// See [`crate::api::ReverseGeocodingApi::reverse_geocode_with_timezone`].
@@ -437,7 +407,6 @@ impl ReverseGeocodingApi {
         locality_language: &str,
     ) -> Result<ReverseGeocodeWithTimezoneResponse> {
         self.runtime
-            .handle()
             .block_on(self.inner.reverse_geocode_with_timezone(
                 latitude,
                 longitude,
@@ -452,11 +421,10 @@ impl ReverseGeocodingApi {
         longitude: f64,
         utc_reference: Option<i64>,
     ) -> Result<TimezoneResponse> {
-        self.runtime
-            .handle()
-            .block_on(
-                self.inner
-                    .get_timezone_by_location(latitude, longitude, utc_reference),
-            )
+        self.runtime.block_on(self.inner.get_timezone_by_location(
+            latitude,
+            longitude,
+            utc_reference,
+        ))
     }
 }

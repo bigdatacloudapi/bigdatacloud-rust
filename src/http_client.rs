@@ -174,7 +174,7 @@ where
             Some(Box::new(err)),
         )
     })?;
-    let mut typed: T = serde_json::from_value(value.clone()).map_err(|err| {
+    let mut typed: T = serde::Deserialize::deserialize(&value).map_err(|err| {
         Error::decode(
             path,
             status,

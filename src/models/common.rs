@@ -204,7 +204,8 @@ model! {
         bgp_prefix: String,
         bgp_prefix_network_address: String,
         bgp_prefix_last_address: String,
-        total_addresses: i64,
+        /// Address count. IPv6 values can exceed 64 bits, so this is a `u128`.
+        total_addresses: u128,
         carriers: Vec<Carrier>,
         via_carriers: Vec<AsnPeer>,
     }

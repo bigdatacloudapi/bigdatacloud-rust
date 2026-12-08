@@ -7,7 +7,7 @@ use crate::models::GeoPoint;
 ///
 /// # Example
 /// ```no_run
-/// # #[tokio::main]
+/// # #[tokio::main(flavor = "current_thread")]
 /// # async fn main() -> bigdatacloud::Result<()> {
 /// use bigdatacloud::confidence_area::split_into_polygons;
 ///

@@ -201,7 +201,7 @@ async fn mount_checked(
         .await;
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn ip_geolocation_round_trip() {
     let server = MockServer::start().await;
     let body = fixture("ip-geolocation");
@@ -227,7 +227,7 @@ async fn ip_geolocation_round_trip() {
     assert_eq!(geo.is_reachable_globally, Some(false));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn ip_geolocation_omits_unset_parameters() {
     let server = MockServer::start().await;
     let body = fixture("ip-geolocation");
@@ -246,7 +246,7 @@ async fn ip_geolocation_omits_unset_parameters() {
         .expect("decode");
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn ip_geolocation_full_and_confidence_round_trip() {
     let server = MockServer::start().await;
     let full = fixture("ip-geolocation-full");
@@ -284,7 +284,7 @@ async fn ip_geolocation_full_and_confidence_round_trip() {
     assert_eq!(with_area.confidence.as_deref(), Some("example"));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn country_endpoints_round_trip() {
     let server = MockServer::start().await;
     let by_ip = fixture("country-by-ip");
@@ -319,7 +319,7 @@ async fn country_endpoints_round_trip() {
     assert_country(&country);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn hazard_user_risk_asn_and_network_round_trip() {
     let server = MockServer::start().await;
     let hazard = fixture("hazard-report");
@@ -393,7 +393,7 @@ async fn hazard_user_risk_asn_and_network_round_trip() {
     assert_peer(&network_body.via_carriers.as_ref().expect("via")[0]);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn hazard_nulls_stay_null() {
     let server = MockServer::start().await;
     let body = r#"{"isKnownAsTorServer":null,"hostingLikelihood":null,"isAnycast":null,"zzUnknownFutureField":"kept-by-passthrough"}"#;
@@ -411,7 +411,7 @@ async fn hazard_nulls_stay_null() {
     let _typed: HazardReport = report;
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn time_zone_and_user_agent_round_trip() {
     let server = MockServer::start().await;
     let by_ip = fixture("timezone-by-ip");
@@ -470,7 +470,7 @@ async fn time_zone_and_user_agent_round_trip() {
     assert_eq!(parsed.is_spider, Some(false));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn network_engineering_round_trip() {
     let server = MockServer::start().await;
     let full = fixture("asn-info-full");
@@ -662,7 +662,7 @@ async fn network_engineering_round_trip() {
     assert_carrier(&node.carriers.as_ref().expect("carriers")[0]);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn verification_and_reverse_geocoding_round_trip() {
     let server = MockServer::start().await;
     let email = fixture("email-verify");
@@ -794,7 +794,7 @@ async fn verification_and_reverse_geocoding_round_trip() {
     modelled(&zone, &zone_body, &zone_body.extra, zone_body.raw());
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn error_kinds_and_retry() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
@@ -907,6 +907,55 @@ async fn error_kinds_and_retry() {
     assert_eq!(err.kind(), ErrorKind::InvalidRequest);
 
     let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/data/timezone-by-location"))
+        .respond_with(
+            ResponseTemplate::new(401)
+                .set_body_string(r#"{"status":401,"description":"invalid coordinates"}"#),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let err = client_for(&server)
+        .reverse_geocoding
+        .get_timezone_by_location(0.0, 0.0, None)
+        .await
+        .expect_err("401");
+    assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+    assert_eq!(err.status(), Some(401));
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/data/hazard-report"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("not-json"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let err = client_for(&server)
+        .ip_geolocation
+        .get_hazard_report(None)
+        .await
+        .expect_err("non-json");
+    assert_eq!(err.kind(), ErrorKind::Server);
+    assert_eq!(err.status(), Some(200));
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/data/user-risk"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_string(r#"{"risk":1,"zzUnknownFutureField":1}"#),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let err = client_for(&server)
+        .ip_geolocation
+        .get_user_risk(None)
+        .await
+        .expect_err("wrong json shape");
+    assert_eq!(err.kind(), ErrorKind::Server);
+
+    let server = MockServer::start().await;
     let ok = fixture("user-risk");
     Mock::given(method("GET"))
         .and(path("/data/user-risk"))
@@ -965,7 +1014,7 @@ async fn error_kinds_and_retry() {
     server.verify().await;
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn network_failure_is_network_kind_and_hides_the_key() {
     let client = Client::builder("test-key-secret")
         .unwrap()
@@ -984,7 +1033,7 @@ async fn network_failure_is_network_kind_and_hides_the_key() {
     assert!(!rendered.contains("test-key-secret"));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn response_body_that_echoes_the_key_is_scrubbed() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
@@ -1016,18 +1065,18 @@ async fn response_body_that_echoes_the_key_is_scrubbed() {
         .starts_with("invalid api key test"));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn request_escape_hatch_is_limited_to_data_paths() {
     let server = MockServer::start().await;
     mount_ok(
         &server,
-        "future-endpoint",
+        "email-verify",
         r#"{"hello":"world","zzUnknownFutureField":"kept-by-passthrough"}"#,
     )
     .await;
     let client = client_for(&server);
     let value = client
-        .request("/data/future-endpoint", &[("ip", EXAMPLE_IP)])
+        .request("/data/email-verify", &[("email", EXAMPLE_EMAIL)])
         .await
         .expect("raw");
     assert_eq!(value["hello"], "world");
@@ -1056,7 +1105,7 @@ async fn request_escape_hatch_is_limited_to_data_paths() {
     assert!(!err.to_string().contains("nope"));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn client_side_validation_does_not_send() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
@@ -1209,4 +1258,60 @@ fn confidence_area_splits_rings_and_version_is_semver() {
     assert_eq!(parts.len(), 3);
     assert_eq!(bigdatacloud::VERSION, "2.0.0");
     assert_eq!(EXAMPLE_IP, "54.91.86.70");
+}
+
+const IPV6_ADDRESSES: u128 = 4_835_703_278_458_516_698_824_704;
+const IPV6_PREFIX: u128 = 39_614_081_257_132_168_796_771_975_168;
+
+#[tokio::test(flavor = "current_thread")]
+async fn ipv6_address_counts_survive_as_exact_integers() {
+    let server = MockServer::start().await;
+    let body = fixture("ipv6-with-confidence");
+    Mock::given(method("GET"))
+        .and(path("/data/ip-geolocation-with-confidence"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_string(&body)
+                .insert_header("content-type", "application/json"),
+        )
+        .mount(&server)
+        .await;
+    let geo = client_for(&server)
+        .ip_geolocation
+        .get_with_confidence_area(Some("2001:db8:4860::8888"), "en")
+        .await
+        .expect("ipv6 confidence");
+    let total = geo
+        .network
+        .as_ref()
+        .and_then(|network| network.total_addresses);
+    assert_eq!(total, Some(IPV6_ADDRESSES));
+    assert_ne!(total, Some(0));
+    assert!(geo.raw().to_string().contains("4835703278458516698824704"));
+
+    let server = MockServer::start().await;
+    let body = fixture("ipv6-network-by-cidr");
+    Mock::given(method("GET"))
+        .and(path("/data/network-by-cidr"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_string(&body)
+                .insert_header("content-type", "application/json"),
+        )
+        .mount(&server)
+        .await;
+    let cidr = client_for(&server)
+        .network_engineering
+        .get_networks_by_cidr("2001:db8::/32", None)
+        .await
+        .expect("ipv6 cidr");
+    let networks = cidr.networks.as_ref().expect("networks");
+    assert_eq!(networks[0].total_announced, Some(IPV6_PREFIX));
+    assert_eq!(networks[0].size, Some(IPV6_PREFIX));
+    assert_eq!(networks[1].total_addresses, Some(IPV6_PREFIX));
+    assert_ne!(networks[0].total_announced, Some(0));
+    assert!(cidr
+        .raw()
+        .to_string()
+        .contains("39614081257132168796771975168"));
 }

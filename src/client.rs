@@ -17,7 +17,7 @@ use std::time::Duration;
 ///
 /// # Example
 /// ```no_run
-/// # #[tokio::main]
+/// # #[tokio::main(flavor = "current_thread")]
 /// # async fn main() -> bigdatacloud::Result<()> {
 /// let client = bigdatacloud::Client::from_environment()?;
 /// let geo = client.ip_geolocation.get(Some(bigdatacloud::EXAMPLE_IP), "en").await?;

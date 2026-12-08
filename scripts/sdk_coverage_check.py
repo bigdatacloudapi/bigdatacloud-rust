@@ -34,10 +34,45 @@ def flat(fields,prefix=''):
     for f in fields:
         yield f['name']
         if f.get('fields'): yield from flat(f['fields'])
+def allowed_slugs(manifest):
+    """Public route slugs: each REST id, plus the last segment of each REST path."""
+    allowed=set()
+    for e in manifest['restEndpoints']:
+        allowed.add(e['id'])
+        path=(e.get('path') or '').rstrip('/')
+        if path: allowed.add(path.split('/')[-1])
+    return allowed
+ROUTE=re.compile(r'/(?:data|graphql)/([A-Za-z0-9_-]+)')
+def unknown_routes(files, allowed):
+    fails=[]
+    for fp,t in files:
+        if os.path.basename(fp)=='endpoints.json': continue
+        for m in ROUTE.finditer(t):
+            if m.group(1) not in allowed:
+                fails.append(f"non-public route {m.group(0)} in {fp}")
+    return fails
+def self_test(manifest_path):
+    """A file that names a route outside the manifest must fail the checker."""
+    import tempfile, subprocess
+    with tempfile.TemporaryDirectory() as d:
+        probe=os.path.join(d,'probe.rs')
+        with open(probe,'w',encoding='utf-8') as f:
+            f.write('const ROUTE: &str = "/data/not-a-public-endpoint";\n')
+        proc=subprocess.run([sys.executable, os.path.abspath(__file__), '--manifest', manifest_path, '--src', d],
+            capture_output=True, text=True)
+        out=proc.stdout+proc.stderr
+        if proc.returncode==0 or 'not-a-public-endpoint' not in out:
+            print('self-test failed'); print(out); return 1
+    print('self-test: unknown /data/ slug rejected')
+    return 0
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument('--manifest',required=True); ap.add_argument('--src',action='append',required=True)
+    ap=argparse.ArgumentParser(); ap.add_argument('--manifest',required=True); ap.add_argument('--src',action='append',default=[])
     ap.add_argument('--docs',action='append',default=[]); ap.add_argument('--passthrough',action='store_true')
-    a=ap.parse_args(); M=json.load(open(a.manifest)); fails=[]; warns=[]
+    ap.add_argument('--self-test',action='store_true')
+    a=ap.parse_args()
+    if a.self_test: return self_test(a.manifest)
+    if not a.src: print('No source files found under',a.src); return 1
+    M=json.load(open(a.manifest)); fails=[]; warns=[]
     src=read(a.src,exts=EXT); blob='\n'.join(t for _,t in src); nblob=norm(blob)
     if not src: print('No source files found under',a.src); return 1
     for e in M['restEndpoints']:
@@ -69,6 +104,7 @@ def main():
                 if re.search(r'(?<![\d.])'+re.escape(ip)+r'(?![\d])',t): fails.append(f"banned example IP {ip} in {fp}")
             if re.search(r'[?&]key=',t) and fp.lower().endswith(('.md','.txt')): fails.append(f"query-string key shown in docs: {fp}")
             if '/data/countries' in t: fails.append(f"/data/countries referenced in {fp}")
+            fails.extend(unknown_routes([(fp,t)], allowed_slugs(M)))
     fails=list(dict.fromkeys(fails))
     for w in warns: print('WARN:',w)
     for f in fails: print('FAIL:',f)

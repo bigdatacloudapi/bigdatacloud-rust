@@ -91,7 +91,7 @@ Groups are fields on `Client`: `ip_geolocation`, `network_engineering`, `verific
 | reverseGeocoding | `reverse_geocode_with_timezone` | `/data/reverse-geocode-with-timezone` | [docs](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-with-timezone) |
 | reverseGeocoding | `get_timezone_by_location` | `/data/timezone-by-location` | [docs](https://www.bigdatacloud.com/docs/reverse-geocoding/timezone-by-location-api) |
 
-`client.request("/data/some-future-endpoint", &[("ip", "54.91.86.70")])` returns the JSON body for a keyed path under `/data/` that does not have a typed method yet.
+`client.request("/data/email-verify", &[("email", "support@bigdatacloud.com")])` returns the JSON body for a keyed path under `/data/`. Use it for a path this crate does not model yet.
 
 ## Recipes
 
@@ -136,14 +136,13 @@ let place = client
 | Kind | When |
 |---|---|
 | `Configuration` | The key is missing or empty, or a caller-supplied value fails a local check |
-| `InvalidKey` | HTTP 403 and the body says the key is invalid or unauthorised |
-| `QuotaExceeded` | HTTP 403 and the body says the monthly allowance has been reached |
-| `AccessDenied` | HTTP 403 for any other reason |
+| `InvalidKey` | HTTP 403 and the description is "access denied or your quota limit has been exceeded" |
+| `QuotaExceeded` | HTTP 403 and the description contains both "monthly" and "reached" |
+| `AccessDenied` | Any other HTTP 403. The word "quota" on its own is not a quota error |
 | `NotFound` | HTTP 404 |
 | `InvalidRequest` | HTTP 400, 401 or 405 |
-| `Server` | HTTP 500 and above, after retries |
+| `Server` | HTTP 500 and above, after retries, or a body that is not the JSON this method expects |
 | `Network` | The connection failed, after retries |
-| `Decode` | The body was not the JSON this method expects |
 
 ```rust
 match client.ip_geolocation.get(Some("54.91.86.70"), "en").await {

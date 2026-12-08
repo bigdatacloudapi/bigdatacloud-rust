@@ -136,7 +136,8 @@ model! {
     /// Address counts for one regional registry inside a distribution bucket.
     pub struct RegistrySlice {
         name: String,
-        total_addresses: i64,
+        /// Address count. Values can exceed 64 bits, so this is a `u128`.
+        total_addresses: u128,
         total_announced: i64,
         total_bogon: i64,
     }
@@ -146,7 +147,8 @@ model! {
     /// One bucket of the IPv4 address-space distribution.
     pub struct AddressDistribution {
         name: String,
-        total_addresses: i64,
+        /// Address count. Values can exceed 64 bits, so this is a `u128`.
+        total_addresses: u128,
         total_announced: i64,
         total_bogon: i64,
         rirs: Vec<RegistrySlice>,
@@ -156,7 +158,8 @@ model! {
 response! {
     /// IPv4 address-space monitoring snapshot.
     pub struct AddressSpaceStatsIpv4 {
-        total_addresses: i64,
+        /// Address count. Values can exceed 64 bits, so this is a `u128`.
+        total_addresses: u128,
         total_announced: i64,
         total_bogon: i64,
         distribution: Vec<AddressDistribution>,
@@ -186,8 +189,10 @@ model! {
         #[serde(rename = "type")]
         network_type: String,
         deep_count: i64,
-        total_announced: i64,
-        size: i64,
+        /// Announced address count. IPv6 values can exceed 64 bits, so this is a `u128`.
+        total_announced: u128,
+        /// Size of the range in addresses. IPv6 values can exceed 64 bits, so this is a `u128`.
+        size: u128,
         bogons_count: i64,
         subnets: Vec<Value>,
         registry: String,
@@ -200,7 +205,8 @@ model! {
         bgp_prefix: String,
         bgp_prefix_network_address: String,
         bgp_prefix_last_address: String,
-        total_addresses: i64,
+        /// Address count. IPv6 values can exceed 64 bits, so this is a `u128`.
+        total_addresses: u128,
         carriers: Vec<Carrier>,
         via_carriers: Vec<AsnPeer>,
         total_subnets: i64,
@@ -220,7 +226,8 @@ model! {
         bgp_prefix: String,
         bgp_prefix_network_address: String,
         bgp_prefix_last_address: String,
-        total_addresses: i64,
+        /// Address count. IPv6 values can exceed 64 bits, so this is a `u128`.
+        total_addresses: u128,
         carriers: Vec<Carrier>,
         via_carriers: Vec<AsnPeer>,
         total_subnets: i64,
@@ -272,7 +279,8 @@ response! {
         bgp_prefix: String,
         bgp_prefix_network_address: String,
         bgp_prefix_last_address: String,
-        total_addresses: i64,
+        /// Address count. IPv6 values can exceed 64 bits, so this is a `u128`.
+        total_addresses: u128,
         carriers: Vec<Carrier>,
         via_carriers: Vec<AsnPeer>,
     }

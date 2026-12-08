@@ -3,7 +3,7 @@
 
 use bigdatacloud::{Client, EXAMPLE_LATITUDE, EXAMPLE_LONGITUDE};
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> bigdatacloud::Result<()> {
     let client = Client::from_environment()?;
     let reverse = &client.reverse_geocoding;

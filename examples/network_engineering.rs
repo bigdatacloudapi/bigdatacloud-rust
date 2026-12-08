@@ -6,7 +6,7 @@ use bigdatacloud::{
     EXAMPLE_CIDR,
 };
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> bigdatacloud::Result<()> {
     let client = Client::from_environment()?;
     let network = &client.network_engineering;

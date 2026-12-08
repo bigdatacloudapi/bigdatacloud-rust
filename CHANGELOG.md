@@ -14,8 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Typed fields for every documented response property, including `hazard_report.is_anycast`.
 - `extra` on each object and `raw()` on each top-level response, so unknown JSON fields are kept.
 - Nullable booleans and numbers. A missing value stays `None`.
+- `total_addresses`, and CIDR `total_announced` and `size`, are `u128` so an IPv6 address count above 64 bits stays exact.
 - Optional parameters that the 1.x client omitted: `utcReference`, `peersCap`, rank and prefix paging, `depthLimit`, `subnetsBatchSize` and `subnetsOffset`.
-- Typed errors: `Configuration`, `InvalidKey`, `QuotaExceeded`, `AccessDenied`, `NotFound`, `InvalidRequest`, `Server`, `Network` and `Decode`.
+- Typed errors: `Configuration`, `InvalidKey`, `QuotaExceeded`, `AccessDenied`, `NotFound`, `InvalidRequest`, `Server` and `Network`. A body that is not the expected JSON is `Server`.
 - Retries for idempotent GET requests on network errors and HTTP 500, 502, 503 and 504, with exponential backoff and jitter.
 - Redaction of the API key in `Debug`, `Display` and stored response bodies.
 - Mocked tests for all 26 public endpoints, plus live tests that run when `BIGDATACLOUD_API_KEY` is set.

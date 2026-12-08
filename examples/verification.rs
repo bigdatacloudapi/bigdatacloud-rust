@@ -3,7 +3,7 @@
 
 use bigdatacloud::{Client, EXAMPLE_EMAIL, EXAMPLE_IP, EXAMPLE_PHONE, EXAMPLE_PHONE_COUNTRY};
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> bigdatacloud::Result<()> {
     let client = Client::from_environment()?;
 

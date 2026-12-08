@@ -17,7 +17,7 @@ fn live_client() -> Option<Client> {
     }
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "current_thread")]
 async fn live_ip_geolocation_hazard_reverse_asn_and_country() {
     let Some(client) = live_client() else {
         eprintln!("skipped: set BIGDATACLOUD_API_KEY to run live tests");
