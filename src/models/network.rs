@@ -1,5 +1,5 @@
 use super::{AsnPeer, Carrier, GeoPoint};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 
 response! {

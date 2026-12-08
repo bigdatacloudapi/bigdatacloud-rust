@@ -72,16 +72,23 @@ fn assert_transport(req: &Request) {
     assert!(agent.contains("rustc"), "{agent}");
 }
 
-fn modelled(body: &str, typed: &impl Serialize, extra: &bigdatacloud::models::Map, raw: &Value) {
+fn modelled(
+    body: &str,
+    typed: &impl Serialize,
+    extra: &bigdatacloud::models::Map,
+    raw: &serde_json::value::RawValue,
+) {
     assert_eq!(extra.len(), 1, "top-level extras: {extra:?}");
     assert_eq!(
         extra.get("zzUnknownFutureField").and_then(Value::as_str),
         Some("kept-by-passthrough")
     );
-    assert_eq!(
-        raw.get("zzUnknownFutureField").and_then(Value::as_str),
-        Some("kept-by-passthrough")
+    assert!(
+        raw.get().contains("zzUnknownFutureField"),
+        "raw lost the unknown field: {}",
+        raw.get()
     );
+    assert!(raw.get().contains("kept-by-passthrough"));
     let original: Value = serde_json::from_str(body).expect("fixture json");
     let encoded = serde_json::to_value(typed).expect("re-encode");
     assert_eq!(encoded, original);
@@ -1031,6 +1038,9 @@ async fn network_failure_is_network_kind_and_hides_the_key() {
     assert_eq!(err.kind(), ErrorKind::Network);
     let rendered = format!("{err} {err:?}");
     assert!(!rendered.contains("test-key-secret"));
+    if let Some(source) = std::error::Error::source(&err) {
+        assert!(!source.to_string().contains("test-key-secret"));
+    }
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -1059,50 +1069,10 @@ async fn response_body_that_echoes_the_key_is_scrubbed() {
     assert!(!err.to_string().contains("test-key-secret"));
     assert!(!err.body().contains("test-key-secret"));
     assert!(!format!("{err:?}").contains("test-key-secret"));
-    assert!(err
-        .description()
-        .unwrap()
-        .starts_with("invalid api key test"));
-}
-
-#[tokio::test(flavor = "current_thread")]
-async fn request_escape_hatch_is_limited_to_data_paths() {
-    let server = MockServer::start().await;
-    mount_ok(
-        &server,
-        "email-verify",
-        r#"{"hello":"world","zzUnknownFutureField":"kept-by-passthrough"}"#,
-    )
-    .await;
-    let client = client_for(&server);
-    let value = client
-        .request("/data/email-verify", &[("email", EXAMPLE_EMAIL)])
-        .await
-        .expect("raw");
-    assert_eq!(value["hello"], "world");
-    assert_eq!(value["zzUnknownFutureField"], "kept-by-passthrough");
-
-    let err = client
-        .request("/graphql/ip-geolocation", &[])
-        .await
-        .expect_err("graphql");
-    assert_eq!(err.kind(), ErrorKind::Configuration);
-    let err = client
-        .request("/data/ip-geolocation?ip=x", &[])
-        .await
-        .expect_err("query in path");
-    assert_eq!(err.kind(), ErrorKind::Configuration);
-    let err = client
-        .request("/data/../secret", &[])
-        .await
-        .expect_err("dotdot");
-    assert_eq!(err.kind(), ErrorKind::Configuration);
-    let err = client
-        .request("/data/user-risk", &[("key", "nope")])
-        .await
-        .expect_err("key param");
-    assert_eq!(err.kind(), ErrorKind::Configuration);
-    assert!(!err.to_string().contains("nope"));
+    assert_eq!(err.description(), Some("invalid api key [redacted]"));
+    if let Some(source) = std::error::Error::source(&err) {
+        assert!(!source.to_string().contains("test-key-secret"));
+    }
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -1185,6 +1155,17 @@ async fn client_side_validation_does_not_send() {
             .await
             .expect_err("subnets"),
         client
+            .network_engineering
+            .get_networks_by_cidr(
+                EXAMPLE_CIDR,
+                Some(&bigdatacloud::NetworkByCidrQuery {
+                    depth_limit: Some(0),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .expect_err("depth"),
+        client
             .reverse_geocoding
             .reverse_geocode(90.1, 0.0, "en")
             .await
@@ -1217,9 +1198,36 @@ fn configuration_rejects_an_empty_key_and_debug_hides_it() {
     assert_eq!(err.kind(), ErrorKind::Configuration);
     let err = Client::new("bad\nkey").expect_err("newline");
     assert_eq!(err.kind(), ErrorKind::Configuration);
+    assert!(!err.to_string().contains("bad"));
+    let err = Client::new("bad key").expect_err("space");
+    assert_eq!(err.kind(), ErrorKind::Configuration);
+    assert!(!format!("{err} {err:?}").contains("bad key"));
+    let err = Client::builder("test-key")
+        .unwrap()
+        .base_url("http://example.com")
+        .build()
+        .expect_err("https");
+    assert_eq!(err.kind(), ErrorKind::Configuration);
+    assert!(Client::builder("test-key")
+        .unwrap()
+        .base_url("http://127.0.0.1:9")
+        .build()
+        .is_ok());
+    assert!(Client::builder("test-key")
+        .unwrap()
+        .base_url("http://localhost:9")
+        .build()
+        .is_ok());
+    assert!(Client::builder("test-key")
+        .unwrap()
+        .base_url("http://[::1]:9")
+        .build()
+        .is_ok());
     let client = Client::new("super-secret-key").expect("client");
     let rendered = format!("{client:?}");
     assert!(!rendered.contains("super-secret-key"));
+    let builder = Client::builder("super-secret-key").expect("builder");
+    assert!(!format!("{builder:?}").contains("super-secret-key"));
     if std::env::var("BIGDATACLOUD_API_KEY").is_err() {
         let err = Client::from_environment().expect_err("env");
         assert_eq!(err.kind(), ErrorKind::Configuration);
@@ -1278,7 +1286,7 @@ async fn ipv6_address_counts_survive_as_exact_integers() {
         .await;
     let geo = client_for(&server)
         .ip_geolocation
-        .get_with_confidence_area(Some("2001:db8:4860::8888"), "en")
+        .get_with_confidence_area(Some("2001:db8::1"), "en")
         .await
         .expect("ipv6 confidence");
     let total = geo
@@ -1314,4 +1322,269 @@ async fn ipv6_address_counts_survive_as_exact_integers() {
         .raw()
         .to_string()
         .contains("39614081257132168796771975168"));
+}
+
+fn client_with_default_retries(server: &MockServer) -> Client {
+    Client::builder("test-key")
+        .expect("builder")
+        .base_url(server.uri())
+        .timeout(Duration::from_secs(5))
+        .build()
+        .expect("client")
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn default_retries_cover_any_5xx_and_not_429() {
+    for status in [500u16, 501, 520] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/data/user-risk"))
+            .respond_with(ResponseTemplate::new(status).set_body_string("upstream"))
+            .expect(3)
+            .mount(&server)
+            .await;
+        let err = client_with_default_retries(&server)
+            .ip_geolocation
+            .get_user_risk(None)
+            .await
+            .expect_err("5xx");
+        assert_eq!(err.kind(), ErrorKind::Server, "{status}");
+        assert_eq!(err.status(), Some(status));
+        server.verify().await;
+    }
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/data/user-risk"))
+        .respond_with(ResponseTemplate::new(429).set_body_string("slow down"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let err = client_with_default_retries(&server)
+        .ip_geolocation
+        .get_user_risk(None)
+        .await
+        .expect_err("429");
+    assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+    assert_eq!(err.status(), Some(429));
+    server.verify().await;
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn trimmed_key_is_sent_and_success_bodies_are_not_scrubbed() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/data/user-risk"))
+        .and(header("x-bdc-key", "ris"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_string(r#"{"risk":"low","zzUnknownFutureField":"kept-by-passthrough"}"#),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let client = Client::builder("  ris  ")
+        .expect("builder")
+        .base_url(server.uri())
+        .max_retries(0)
+        .build()
+        .expect("client");
+    let risk = client
+        .ip_geolocation
+        .get_user_risk(None)
+        .await
+        .expect("risk");
+    assert_eq!(risk.risk.as_deref(), Some("low"));
+    assert!(risk.raw().get().contains("\"risk\""));
+    server.verify().await;
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn redirect_does_not_forward_the_key() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
+    use std::thread;
+    use std::time::Duration;
+
+    let listener = TcpListener::bind("127.0.0.2:0").expect("bind other host");
+    listener.set_nonblocking(true).expect("nonblocking");
+    let port = listener.local_addr().expect("addr").port();
+    let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+    let captured = Arc::clone(&seen);
+    thread::spawn(move || {
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(2) {
+            match listener.accept() {
+                Ok((mut sock, _)) => {
+                    let mut buf = [0u8; 4096];
+                    let n = sock.read(&mut buf).unwrap_or(0);
+                    captured
+                        .lock()
+                        .expect("lock")
+                        .push(String::from_utf8_lossy(&buf[..n]).into_owned());
+                    let _ = sock.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(20));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/data/user-risk"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("location", format!("http://127.0.0.2:{port}/elsewhere")),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let err = client_with_default_retries(&server)
+        .ip_geolocation
+        .get_user_risk(None)
+        .await
+        .expect_err("redirect");
+    assert_eq!(err.kind(), ErrorKind::Server);
+    assert_eq!(err.status(), Some(302));
+    assert!(err.to_string().contains("unexpected redirect"), "{err}");
+    server.verify().await;
+    thread::sleep(Duration::from_millis(50));
+    let requests = seen.lock().expect("lock").clone();
+    for request in &requests {
+        assert!(
+            !request.to_ascii_lowercase().contains("x-bdc-key"),
+            "{request}"
+        );
+    }
+    assert!(
+        requests.is_empty(),
+        "redirect target was contacted: {requests:?}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn undecodable_success_bodies_are_server_errors() {
+    for (body, label) in [
+        ("", "empty"),
+        ("null", "null"),
+        ("not-json", "text"),
+        ("[]", "array"),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/data/hazard-report"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let err = client_for(&server)
+            .ip_geolocation
+            .get_hazard_report(None)
+            .await
+            .expect_err(label);
+        assert_eq!(err.kind(), ErrorKind::Server, "{label}");
+        assert_eq!(err.status(), Some(200), "{label}");
+        server.verify().await;
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn network_errors_retry_with_the_default_attempt_count() {
+    use std::io::Read;
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let hits = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&hits);
+    listener.set_nonblocking(true).expect("nonblocking");
+    thread::spawn(move || {
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(4) {
+            match listener.accept() {
+                Ok((mut sock, _)) => {
+                    count.fetch_add(1, Ordering::SeqCst);
+                    let mut buf = [0u8; 1024];
+                    let _ = sock.read(&mut buf);
+                    drop(sock);
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(15));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    let client = Client::builder("test-key")
+        .expect("builder")
+        .base_url(format!("http://{addr}"))
+        .timeout(Duration::from_secs(2))
+        .build()
+        .expect("client");
+    let err = client
+        .ip_geolocation
+        .get(None, "en")
+        .await
+        .expect_err("reset");
+    assert_eq!(err.kind(), ErrorKind::Network);
+    assert!(!err.is_timeout(), "{err}");
+    assert_eq!(hits.load(Ordering::SeqCst), 3);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn timeout_covers_a_stalled_body_and_retries() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let hits = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&hits);
+    listener.set_nonblocking(true).expect("nonblocking");
+    thread::spawn(move || {
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(4) {
+            match listener.accept() {
+                Ok((mut sock, _)) => {
+                    count.fetch_add(1, Ordering::SeqCst);
+                    let _ = sock.set_nonblocking(false);
+                    let mut buf = [0u8; 2048];
+                    let _ = sock.read(&mut buf);
+                    let _ = sock.write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 32\r\n\r\n",
+                    );
+                    let _ = sock.set_read_timeout(Some(Duration::from_millis(400)));
+                    let _ = sock.read(&mut buf);
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(15));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    let client = Client::builder("test-key")
+        .expect("builder")
+        .base_url(format!("http://{addr}"))
+        .timeout(Duration::from_millis(300))
+        .build()
+        .expect("client");
+    let err = client
+        .ip_geolocation
+        .get(None, "en")
+        .await
+        .expect_err("stall");
+    assert_eq!(err.kind(), ErrorKind::Network);
+    assert!(err.is_timeout(), "{err}");
+    assert_eq!(hits.load(Ordering::SeqCst), 3);
 }

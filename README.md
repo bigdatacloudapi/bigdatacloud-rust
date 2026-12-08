@@ -43,11 +43,11 @@ async fn main() -> bigdatacloud::Result<()> {
 
 ## Authentication
 
-The client sends the key in the `x-bdc-key` header on every request. The key is never placed in the query string, and error text keeps at most the first four characters.
+The client sends the key in the `x-bdc-key` header on every request. The key is never placed in the query string, and error text replaces the key with `[redacted]`.
 
 Use this crate from your server. A browser or mobile app should call a keyless client-side package instead, such as [bigdatacloud-reverse-geocode-client](https://www.bigdatacloud.com/free-api) or [@bigdatacloudapi/react-reverse-geocode-client](https://www.bigdatacloud.com/free-api). See the [free client-side APIs](https://www.bigdatacloud.com/free-api).
 
-`Client::builder()` sets the base URL (default `https://api-bdc.net`), a 30 second timeout, up to two retries on network failures and 500, 502, 503 and 504, and an optional `reqwest::Client`. Retries use exponential backoff with jitter and apply only to idempotent GET requests. A custom client must already be configured for rustls if you need that backend.
+`Client::builder()` sets the base URL (default `https://api-bdc.net`), a 30 second timeout that covers reading the body, and up to two retries (three attempts in total) on network failures, timeouts and any HTTP 5xx. 429 and every other 4xx are not retried. Retries use exponential backoff with jitter and apply only to idempotent GET requests. You can pass your own `reqwest::Client`. Build that client with `reqwest::redirect::Policy::none()` so the key is not sent to another host. The default client already uses that policy. A custom client must already be configured for rustls if you need that backend.
 
 The synchronous client has the same methods and the same header:
 
@@ -56,7 +56,7 @@ let client = bigdatacloud::blocking::Client::from_environment()?;
 let geo = client.ip_geolocation.get(Some("54.91.86.70"), "en")?;
 ```
 
-Do not call the synchronous client from inside a Tokio runtime.
+Do not call the synchronous client from inside a Tokio runtime. That panics, on both the current-thread and multi-thread runtimes. Use `spawn_blocking` instead. Dropping the last clone inside a runtime does not panic.
 
 ## Endpoints
 
@@ -90,8 +90,6 @@ Groups are fields on `Client`: `ip_geolocation`, `network_engineering`, `verific
 | reverseGeocoding | `reverse_geocode` | `/data/reverse-geocode` | [docs](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-to-city-api) |
 | reverseGeocoding | `reverse_geocode_with_timezone` | `/data/reverse-geocode-with-timezone` | [docs](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-with-timezone) |
 | reverseGeocoding | `get_timezone_by_location` | `/data/timezone-by-location` | [docs](https://www.bigdatacloud.com/docs/reverse-geocoding/timezone-by-location-api) |
-
-`client.request("/data/email-verify", &[("email", "support@bigdatacloud.com")])` returns the JSON body for a keyed path under `/data/`. Use it for a path this crate does not model yet.
 
 ## Recipes
 
@@ -140,9 +138,9 @@ let place = client
 | `QuotaExceeded` | HTTP 403 and the description contains both "monthly" and "reached" |
 | `AccessDenied` | Any other HTTP 403. The word "quota" on its own is not a quota error |
 | `NotFound` | HTTP 404 |
-| `InvalidRequest` | HTTP 400, 401 or 405 |
-| `Server` | HTTP 500 and above, after retries, or a body that is not the JSON this method expects |
-| `Network` | The connection failed, after retries |
+| `InvalidRequest` | Any HTTP 4xx other than 403 and 404, including 400, 401, 405, 406, 408 and 429. 429 is not retried |
+| `Server` | Any HTTP 5xx after retries, an unexpected redirect, or a 2xx body that is empty, null, or not the JSON this method expects |
+| `Network` | The connection failed or timed out, after retries. `err.is_timeout()` is true for a timeout |
 
 ```rust
 match client.ip_geolocation.get(Some("54.91.86.70"), "en").await {

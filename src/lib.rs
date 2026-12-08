@@ -1,3 +1,4 @@
+#![cfg_attr(docsrs, feature(doc_cfg))]
 #![forbid(unsafe_code)]
 //! Official async Rust SDK for the BigDataCloud APIs.
 //!
@@ -32,10 +33,16 @@ pub use api::{AsnRankQuery, BgpPrefixQuery, NetworkByCidrQuery, TorExitQuery};
 pub use client::{Client, ClientBuilder};
 pub use error::{Error, ErrorKind, Result};
 
+/// The HTTP stack this crate is built on.
+///
+/// Re-exported so a client passed to [`ClientBuilder::http_client`] uses the same major version.
+#[doc(no_inline)]
+pub use reqwest;
+
 /// Crate version, read from `Cargo.toml`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Example IP address. Pending final approval; change this constant to retarget samples and tests.
+/// Example IP address. Change this constant to retarget samples and tests.
 pub const EXAMPLE_IP: &str = "54.91.86.70";
 
 /// Example ASN, the origin of [`EXAMPLE_IP`].

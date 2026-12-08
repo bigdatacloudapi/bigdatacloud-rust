@@ -1,5 +1,5 @@
 use super::{Country, HazardReport, Location, Network};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 response! {
     /// IP geolocation for one address.

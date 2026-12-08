@@ -1,5 +1,5 @@
 use super::{Fips, LocalityInfo, TimezoneResponse};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 response! {
     /// City-level reverse geocode.

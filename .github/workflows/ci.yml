@@ -32,11 +32,13 @@ jobs:
         if: matrix.rust == 'stable'
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Test
-        run: cargo test --all-targets --features blocking
+        run: |
+          cargo test --all-targets --features blocking
+          cargo test --doc --all-features
       - name: Coverage check
         if: matrix.rust == 'stable'
         run: |
-          python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs examples --docs tests
+          python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs examples --docs tests --docs CHANGELOG.md
           python3 scripts/sdk_coverage_check.py --self-test --manifest endpoints.json
 
   live:

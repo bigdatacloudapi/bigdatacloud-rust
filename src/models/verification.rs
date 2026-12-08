@@ -1,5 +1,5 @@
 use super::Country;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 response! {
     /// Email address checks.

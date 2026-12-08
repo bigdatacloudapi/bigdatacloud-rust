@@ -52,7 +52,8 @@ async fn live_ip_geolocation_hazard_reverse_asn_and_country() {
         .get_hazard_report(Some(EXAMPLE_IP))
         .await
         .expect("hazard-report");
-    assert!(hazard.raw().is_object());
+    let raw: serde_json::Value = serde_json::from_str(hazard.raw().get()).expect("raw json");
+    assert!(raw.is_object());
     eprintln!(
         "live hazard-report isAnycast for {EXAMPLE_IP}: {:?}",
         hazard.is_anycast

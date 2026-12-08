@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 model! {
     /// An ISO 639 administrative language of a country.

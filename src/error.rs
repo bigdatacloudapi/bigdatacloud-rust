@@ -5,6 +5,7 @@ use std::fmt;
 /// Match on this instead of the display text. The display text is for people;
 /// `kind` is the contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ErrorKind {
     /// No API key, or an argument rejected before a request was sent.
     Configuration,
@@ -16,9 +17,11 @@ pub enum ErrorKind {
     AccessDenied,
     /// HTTP 404.
     NotFound,
-    /// HTTP 400, 401 or 405, including an invalid IP address or coordinates.
+    /// Any HTTP 4xx other than 403 and 404, including 400, 401, 405, 406, 408 and 429.
+    ///
+    /// 429 is not retried.
     InvalidRequest,
-    /// HTTP 5xx after retries, or a body that is not the JSON this method expects.
+    /// HTTP 5xx after retries, an unexpected redirect, or a 2xx body that is empty, `null`, or not the JSON this method expects.
     Server,
     /// Connection failure or timeout.
     Network,
@@ -42,7 +45,8 @@ impl fmt::Display for ErrorKind {
 /// Error returned by the client.
 ///
 /// The API key is never included in [`fmt::Display`], [`fmt::Debug`],
-/// [`Error::body`] or [`Error::description`].
+/// [`Error::body`], [`Error::description`] or [`std::error::Error::source`].
+/// Where the key would have appeared, the text says `[redacted]`.
 #[derive(Debug)]
 pub struct Error {
     kind: ErrorKind,
@@ -52,6 +56,7 @@ pub struct Error {
     endpoint: String,
     body: String,
     source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    timeout: bool,
 }
 
 impl Error {
@@ -64,6 +69,7 @@ impl Error {
             endpoint: String::new(),
             body: String::new(),
             source: None,
+            timeout: false,
         }
     }
 
@@ -71,6 +77,7 @@ impl Error {
         endpoint: &str,
         message: impl Into<String>,
         source: Option<Box<dyn std::error::Error + Send + Sync>>,
+        timeout: bool,
     ) -> Self {
         Self {
             kind: ErrorKind::Network,
@@ -80,6 +87,7 @@ impl Error {
             endpoint: endpoint.to_string(),
             body: String::new(),
             source,
+            timeout,
         }
     }
 
@@ -98,6 +106,20 @@ impl Error {
             endpoint: endpoint.to_string(),
             body,
             source,
+            timeout: false,
+        }
+    }
+
+    pub(crate) fn redirect(endpoint: &str, status: u16, body: String) -> Self {
+        Self {
+            kind: ErrorKind::Server,
+            message: "unexpected redirect".to_string(),
+            status: Some(status),
+            description: None,
+            endpoint: endpoint.to_string(),
+            body,
+            source: None,
+            timeout: false,
         }
     }
 
@@ -118,12 +140,18 @@ impl Error {
             endpoint: endpoint.to_string(),
             body,
             source: None,
+            timeout: false,
         }
     }
 
     /// Stable error class.
     pub fn kind(&self) -> ErrorKind {
         self.kind
+    }
+
+    /// True when the failure was a timeout, including a stall while reading the body.
+    pub fn is_timeout(&self) -> bool {
+        self.timeout
     }
 
     /// HTTP status, when the failure came from a response.
@@ -235,20 +263,11 @@ fn response_description(body: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-pub(crate) fn scrub(text: &str, secret: &str) -> String {
+pub(crate) fn scrub<'a>(text: &'a str, secret: &str) -> std::borrow::Cow<'a, str> {
     if secret.is_empty() || !text.contains(secret) {
-        return text.to_string();
+        return std::borrow::Cow::Borrowed(text);
     }
-    text.replace(secret, &masked(secret))
-}
-
-fn masked(secret: &str) -> String {
-    let count = secret.chars().count();
-    if count <= 4 {
-        return "****".to_string();
-    }
-    let prefix: String = secret.chars().take(4).collect();
-    format!("{prefix}...")
+    std::borrow::Cow::Owned(text.replace(secret, "[redacted]"))
 }
 
 #[cfg(test)]
@@ -311,13 +330,20 @@ mod tests {
     }
 
     #[test]
-    fn scrub_keeps_at_most_four_characters() {
+    fn scrub_replaces_the_whole_key() {
         assert_eq!(
-            scrub("token secret-value leaked", "secret-value"),
-            "token secr... leaked"
+            scrub("token secret-value leaked", "secret-value").as_ref(),
+            "token [redacted] leaked"
         );
-        assert_eq!(scrub("short abcd here", "abcd"), "short **** here");
+        assert_eq!(
+            scrub("short abcd here", "abcd").as_ref(),
+            "short [redacted] here"
+        );
         assert!(!scrub("see secret-value", "secret-value").contains("secret-value"));
+        assert!(matches!(
+            scrub("nothing to hide", "secret"),
+            std::borrow::Cow::Borrowed(_)
+        ));
     }
 
     #[test]

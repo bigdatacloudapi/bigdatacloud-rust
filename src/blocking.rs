@@ -1,7 +1,17 @@
 //! Synchronous client.
 //!
-//! Enable with the `blocking` Cargo feature. Calls use a private Tokio runtime
-//! and must not be made from inside another Tokio runtime.
+//! Enable with the `blocking` Cargo feature. Calls use a private Tokio runtime.
+//!
+//! # Panics
+//!
+//! Calling a method panics when the caller is already inside a Tokio runtime.
+//! Tokio refuses to start this runtime from within a runtime, on both the
+//! current-thread and multi-thread flavours, with "Cannot start a runtime from
+//! within a runtime". Run the call on a blocking thread, for example
+//! [`tokio::task::spawn_blocking`].
+//!
+//! Dropping the last clone calls [`tokio::runtime::Runtime::shutdown_background`]
+//! and does not panic inside a runtime.
 //!
 //! ```no_run
 //! # fn main() -> bigdatacloud::Result<()> {
@@ -24,14 +34,39 @@ use crate::models::{
     UserRisk,
 };
 use crate::ClientBuilder;
-use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
 
+/// Holds the runtime so the last clone can shut it down without blocking.
+struct RuntimeGuard {
+    runtime: Option<tokio::runtime::Runtime>,
+}
+
+impl RuntimeGuard {
+    fn block_on<F: std::future::Future>(&self, future: F) -> F::Output {
+        self.runtime
+            .as_ref()
+            .expect("blocking runtime is still running")
+            .block_on(future)
+    }
+}
+
+impl Drop for RuntimeGuard {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
 /// Synchronous client. Clone shares the runtime and the connection pool.
+///
+/// # Panics
+///
+/// See the [module documentation](self) for panics when a method is called
+/// inside a Tokio runtime. Dropping the last clone does not panic there.
 #[derive(Clone)]
 pub struct Client {
-    runtime: Arc<tokio::runtime::Runtime>,
     inner: crate::Client,
     /// IP Geolocation endpoints.
     pub ip_geolocation: IpGeolocationApi,
@@ -69,11 +104,6 @@ impl Client {
         })
     }
 
-    /// See [`crate::Client::request`].
-    pub fn request(&self, path: &str, params: &[(&str, &str)]) -> Result<Value> {
-        self.runtime.block_on(self.inner.request(path, params))
-    }
-
     fn from_async(inner: crate::Client) -> Result<Self> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -81,7 +111,9 @@ impl Client {
             .map_err(|err| {
                 Error::configuration(format!("could not start the blocking runtime: {err}"))
             })?;
-        let runtime = Arc::new(runtime);
+        let runtime = Arc::new(RuntimeGuard {
+            runtime: Some(runtime),
+        });
         Ok(Self {
             ip_geolocation: IpGeolocationApi {
                 inner: inner.ip_geolocation.clone(),
@@ -99,7 +131,6 @@ impl Client {
                 inner: inner.reverse_geocoding.clone(),
                 runtime: Arc::clone(&runtime),
             },
-            runtime,
             inner,
         })
     }
@@ -145,7 +176,7 @@ impl Builder {
 #[derive(Clone)]
 pub struct IpGeolocationApi {
     inner: crate::api::IpGeolocationApi,
-    runtime: Arc<tokio::runtime::Runtime>,
+    runtime: Arc<RuntimeGuard>,
 }
 
 impl IpGeolocationApi {
@@ -249,7 +280,7 @@ impl IpGeolocationApi {
 #[derive(Clone)]
 pub struct NetworkEngineeringApi {
     inner: crate::api::NetworkEngineeringApi,
-    runtime: Arc<tokio::runtime::Runtime>,
+    runtime: Arc<RuntimeGuard>,
 }
 
 impl NetworkEngineeringApi {
@@ -341,7 +372,7 @@ impl NetworkEngineeringApi {
 #[derive(Clone)]
 pub struct VerificationApi {
     inner: crate::api::VerificationApi,
-    runtime: Arc<tokio::runtime::Runtime>,
+    runtime: Arc<RuntimeGuard>,
 }
 
 impl VerificationApi {
@@ -382,7 +413,7 @@ impl VerificationApi {
 #[derive(Clone)]
 pub struct ReverseGeocodingApi {
     inner: crate::api::ReverseGeocodingApi,
-    runtime: Arc<tokio::runtime::Runtime>,
+    runtime: Arc<RuntimeGuard>,
 }
 
 impl ReverseGeocodingApi {

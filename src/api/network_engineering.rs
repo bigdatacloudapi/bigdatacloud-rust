@@ -1,5 +1,5 @@
 use super::{AsnRankQuery, BgpPrefixQuery, NetworkByCidrQuery, TorExitQuery};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::http_client::HttpClient;
 use crate::models::{
     AddressSpaceStatsIpv4, AsnInfoFullResponse, AsnRankListResponse, AsnReceivingFromResponse,
@@ -137,6 +137,9 @@ impl NetworkEngineeringApi {
         query: Option<&NetworkByCidrQuery<'_>>,
     ) -> Result<NetworkByCidrResponse> {
         required(cidr, "cidr")?;
+        if matches!(query.and_then(|item| item.depth_limit), Some(0)) {
+            return Err(Error::configuration("depthLimit must be at least 1"));
+        }
         let mut built = Query::new();
         built.push("cidr", cidr);
         if let Some(query) = query {

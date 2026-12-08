@@ -1,11 +1,9 @@
 use crate::api::{IpGeolocationApi, NetworkEngineeringApi, ReverseGeocodingApi, VerificationApi};
 use crate::error::{Error, Result};
 use crate::http_client::{
-    data_path, HttpClient, DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT,
+    check_base_url, normalise_key, HttpClient, DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES,
+    DEFAULT_TIMEOUT,
 };
-use crate::query::Query;
-use reqwest::header::HeaderValue;
-use serde_json::Value;
 use std::env;
 use std::fmt;
 use std::time::Duration;
@@ -62,48 +60,25 @@ impl Client {
         Self::new(api_key)
     }
 
-    /// Start a builder. Fails immediately when the key is empty or cannot be a header value.
+    /// Start a builder.
+    ///
+    /// The key is trimmed. An empty key, or a key with a character outside
+    /// printable ASCII (`0x21`–`0x7E`), fails before a request is sent. The
+    /// error does not repeat the key.
     pub fn builder(api_key: impl Into<String>) -> Result<ClientBuilder> {
-        let api_key = api_key.into();
-        if api_key.trim().is_empty() {
-            return Err(Error::configuration("API key must not be empty"));
-        }
-        if HeaderValue::from_str(&api_key).is_err() {
-            return Err(Error::configuration(
-                "API key contains characters that cannot be sent in the x-bdc-key header",
-            ));
-        }
         Ok(ClientBuilder {
-            api_key,
+            api_key: normalise_key(api_key)?,
             base_url: DEFAULT_BASE_URL.to_string(),
             timeout: DEFAULT_TIMEOUT,
             max_retries: DEFAULT_MAX_RETRIES,
             http: None,
         })
     }
-
-    /// Low-level GET for a path under `/data/` that this crate does not model yet.
-    ///
-    /// Returns the parsed JSON object. Parameters are omitted when blank.
-    /// A parameter named `key` is rejected so the secret cannot be placed in the query string.
-    pub async fn request(&self, path: &str, params: &[(&str, &str)]) -> Result<Value> {
-        let path = data_path(path)?;
-        let mut query = Query::new();
-        for (name, value) in params {
-            if name.eq_ignore_ascii_case("key") {
-                return Err(Error::configuration(
-                    "pass the API key to Client::new; request() does not accept it as a parameter",
-                ));
-            }
-            query.text(name, Some(value));
-        }
-        self.http.get_value(&path, query.pairs()).await
-    }
 }
 
 /// Configuration for [`Client`].
 ///
-/// Debug is intentionally not implemented: the builder holds the API key.
+/// [`Debug`](fmt::Debug) prints the base URL, timeout and retry count. It does not print the API key.
 pub struct ClientBuilder {
     api_key: String,
     base_url: String,
@@ -112,24 +87,39 @@ pub struct ClientBuilder {
     http: Option<reqwest::Client>,
 }
 
+impl fmt::Debug for ClientBuilder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ClientBuilder")
+            .field("base_url", &self.base_url)
+            .field("timeout", &self.timeout)
+            .field("max_retries", &self.max_retries)
+            .finish_non_exhaustive()
+    }
+}
+
 impl ClientBuilder {
     /// Override the API origin. The default is `https://api-bdc.net`.
+    ///
+    /// `https` is required. `http` is accepted only for `localhost`, `127.0.0.1` and `[::1]`.
+    /// [`Self::build`] checks this before any request is sent.
     pub fn base_url(mut self, base_url: impl Into<String>) -> Self {
         self.base_url = base_url.into();
         self
     }
 
-    /// Whole-request timeout. The default is 30 seconds.
+    /// Timeout for one attempt, including reading the response body. The default is 30 seconds.
     ///
-    /// Ignored when [`Self::http_client`] supplies the transport.
+    /// Ignored when [`Self::http_client`] supplies the transport. That client's own timeout
+    /// must cover the body as well.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
 
-    /// Extra attempts after the first, used only for network failures and HTTP 500, 502, 503 and 504.
+    /// Extra attempts after the first, used for network failures, timeouts and any HTTP 5xx.
     ///
-    /// The default is 2. Backoff is exponential with jitter. 400, 403, 404 and 405 are never retried.
+    /// The default is 2, so a call makes 3 attempts in total. Backoff is exponential with jitter.
+    /// 429 and every other 4xx are never retried.
     pub fn max_retries(mut self, max_retries: u32) -> Self {
         self.max_retries = max_retries;
         self
@@ -137,15 +127,23 @@ impl ClientBuilder {
 
     /// Use this transport instead of the default rustls client.
     ///
+    /// Build it with [`reqwest::redirect::Policy::none`]. reqwest does not expose the
+    /// redirect policy after the client is built, so this crate cannot check it. A client
+    /// that follows redirects can send `x-bdc-key` to another host.
+    ///
     /// The SDK still sets `x-bdc-key`, `Accept` and `User-Agent` on every request.
-    /// Timeout and TLS follow the supplied client.
+    /// Timeout and TLS follow the supplied client. The timeout must cover reading the body.
     pub fn http_client(mut self, http: reqwest::Client) -> Self {
         self.http = Some(http);
         self
     }
 
     /// Build the client.
+    ///
+    /// Fails with [`crate::ErrorKind::Configuration`] when the base URL is not `https`,
+    /// unless it is `http` on `localhost`, `127.0.0.1` or `[::1]`.
     pub fn build(self) -> Result<Client> {
+        check_base_url(&self.base_url)?;
         let http = HttpClient::new(
             self.api_key,
             self.base_url,
