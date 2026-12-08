@@ -1,128 +1,279 @@
-use super::common::{Carrier, GeoPoint, Network};
-use serde::Deserialize;
+use super::{AsnPeer, Carrier, GeoPoint};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AsnInfoResponse {
-    pub asn: Option<String>,
-    pub asn_numeric: Option<i64>,
-    pub organisation: Option<String>,
-    pub name: Option<String>,
-    pub registry: Option<String>,
-    pub registered_country: Option<String>,
-    pub rank: Option<i32>,
-    pub rank_text: Option<String>,
-    pub total_ipv4_addresses: Option<i64>,
-    pub total_ipv4_prefixes: Option<i32>,
-    pub total_ipv6_prefixes: Option<i32>,
+response! {
+    /// Short ASN record.
+    pub struct AsnInfoResponse {
+        asn: String,
+        asn_numeric: i64,
+        organisation: String,
+        name: String,
+        registry: String,
+        registered_country: String,
+        registered_country_name: String,
+        registration_date: String,
+        registration_last_change: String,
+        total_ipv4_addresses: i64,
+        total_ipv4_prefixes: i64,
+        total_ipv4_bogon_prefixes: i64,
+        total_ipv6_prefixes: i64,
+        total_ipv6_bogon_prefixes: i64,
+        rank: i64,
+        rank_text: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AsnPeer {
-    pub asn: Option<String>,
-    pub asn_numeric: Option<i64>,
-    pub organisation: Option<String>,
-    pub registered_country: Option<String>,
-    pub rank: Option<i32>,
-    pub rank_text: Option<String>,
+response! {
+    /// Extended ASN record, including a capped peer sample and the service area.
+    pub struct AsnInfoFullResponse {
+        asn: String,
+        asn_numeric: i64,
+        organisation: String,
+        name: String,
+        registry: String,
+        registered_country: String,
+        registered_country_name: String,
+        registration_date: String,
+        registration_last_change: String,
+        total_ipv4_addresses: i64,
+        total_ipv4_prefixes: i64,
+        total_ipv4_bogon_prefixes: i64,
+        total_ipv6_prefixes: i64,
+        total_ipv6_bogon_prefixes: i64,
+        total_receiving_from: i64,
+        rank: i64,
+        receiving_from: Vec<AsnPeer>,
+        rank_text: String,
+        total_transit_to: i64,
+        transit_to: Vec<AsnPeer>,
+        confidence_area: Vec<GeoPoint>,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AsnInfoFullResponse {
-    pub asn: Option<String>,
-    pub asn_numeric: Option<i64>,
-    pub organisation: Option<String>,
-    pub name: Option<String>,
-    pub registry: Option<String>,
-    pub registered_country: Option<String>,
-    pub rank: Option<i32>,
-    pub rank_text: Option<String>,
-    pub total_ipv4_addresses: Option<i64>,
-    pub total_ipv4_prefixes: Option<i32>,
-    pub total_ipv6_prefixes: Option<i32>,
-    pub total_receiving_from: Option<i32>,
-    pub total_transit_to: Option<i32>,
-    pub receiving_from: Option<Vec<AsnPeer>>,
-    pub transit_to: Option<Vec<AsnPeer>>,
-    pub confidence_area: Option<Vec<GeoPoint>>,
+response! {
+    /// One page of upstream providers for an ASN.
+    pub struct AsnReceivingFromResponse {
+        asn: String,
+        asn_numeric: i64,
+        organisation: String,
+        name: String,
+        registry: String,
+        registered_country: String,
+        registered_country_name: String,
+        registration_date: String,
+        registration_last_change: String,
+        total_ipv4_addresses: i64,
+        total_ipv4_prefixes: i64,
+        total_ipv4_bogon_prefixes: i64,
+        total_ipv6_prefixes: i64,
+        total_ipv6_bogon_prefixes: i64,
+        total_receiving_from: i64,
+        rank: i64,
+        receiving_from: Vec<AsnPeer>,
+        rank_text: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NetworkByIpResponse {
-    pub ip: Option<String>,
-    pub registry: Option<String>,
-    pub registry_status: Option<String>,
-    pub registered_country: Option<String>,
-    pub registered_country_name: Option<String>,
-    pub organisation: Option<String>,
-    pub is_reachable_globally: Option<bool>,
-    pub is_bogon: Option<bool>,
-    pub bgp_prefix: Option<String>,
-    pub bgp_prefix_network_address: Option<String>,
-    pub bgp_prefix_last_address: Option<String>,
-    pub total_addresses: Option<i64>,
-    pub carriers: Option<Vec<Carrier>>,
+response! {
+    /// One page of downstream networks an ASN provides transit to.
+    pub struct AsnTransitToResponse {
+        asn: String,
+        asn_numeric: i64,
+        organisation: String,
+        name: String,
+        registry: String,
+        registered_country: String,
+        registered_country_name: String,
+        registration_date: String,
+        registration_last_change: String,
+        total_ipv4_addresses: i64,
+        total_ipv4_prefixes: i64,
+        total_ipv4_bogon_prefixes: i64,
+        total_ipv6_prefixes: i64,
+        total_ipv6_bogon_prefixes: i64,
+        rank: i64,
+        rank_text: String,
+        total_transit_to: i64,
+        transit_to: Vec<AsnPeer>,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BgpPrefix {
-    pub bgp_prefix: Option<String>,
-    pub bgp_prefix_network_address: Option<String>,
-    pub bgp_prefix_last_address: Option<String>,
-    pub total_addresses: Option<i64>,
-    pub allocation_date: Option<String>,
-    pub is_bogon: Option<bool>,
+response! {
+    /// One page of the ASN rank list.
+    pub struct AsnRankListResponse {
+        total: i64,
+        offset: i64,
+        batch: i64,
+        asns: Vec<AsnPeer>,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct PrefixesListResponse {
-    pub asn: Option<String>,
-    pub total: Option<i32>,
-    pub prefixes: Option<Vec<BgpPrefix>>,
+model! {
+    /// One announced BGP prefix.
+    pub struct BgpPrefix {
+        bgp_prefix: String,
+        bgp_prefix_network_address: String,
+        bgp_prefix_last_address: String,
+        registry_status: String,
+        is_bogon: bool,
+        is_announced: bool,
+        carriers: Vec<AsnPeer>,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NetworkByCidrResponse {
-    pub cidr: Option<String>,
-    pub parent: Option<String>,
-    pub network: Option<Network>,
+response! {
+    /// One page of active BGP prefixes.
+    pub struct PrefixesListResponse {
+        total: i64,
+        offset: i64,
+        batch: i64,
+        prefixes: Vec<BgpPrefix>,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AsnRankEntry {
-    pub asn: Option<String>,
-    pub asn_numeric: Option<i64>,
-    pub organisation: Option<String>,
-    pub registered_country: Option<String>,
-    pub rank: Option<i32>,
-    pub rank_text: Option<String>,
-    pub total_ipv4_addresses: Option<i64>,
+model! {
+    /// Address counts for one regional registry inside a distribution bucket.
+    pub struct RegistrySlice {
+        name: String,
+        total_addresses: i64,
+        total_announced: i64,
+        total_bogon: i64,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct AsnRankListResponse {
-    pub total: Option<i32>,
-    pub asns: Option<Vec<AsnRankEntry>>,
+model! {
+    /// One bucket of the IPv4 address-space distribution.
+    pub struct AddressDistribution {
+        name: String,
+        total_addresses: i64,
+        total_announced: i64,
+        total_bogon: i64,
+        rirs: Vec<RegistrySlice>,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TorExitNode {
-    pub ip: Option<String>,
-    pub country_code: Option<String>,
-    pub country_name: Option<String>,
-    pub asn: Option<String>,
-    pub organisation: Option<String>,
+response! {
+    /// IPv4 address-space monitoring snapshot.
+    pub struct AddressSpaceStatsIpv4 {
+        total_addresses: i64,
+        total_announced: i64,
+        total_bogon: i64,
+        distribution: Vec<AddressDistribution>,
+        updated: String,
+        bgp_data_time_stamp: String,
+        registry_data_time_stamp: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct TorExitNodesResponse {
-    pub total: Option<i32>,
-    pub nodes: Option<Vec<TorExitNode>>,
+model! {
+    /// A subnet range inside a CIDR network.
+    pub struct Subnet {
+        start_address: String,
+        end_address: String,
+        organisation: String,
+        registered_country: String,
+        registered_country_name: String,
+    }
+}
+
+model! {
+    /// One network row inside a CIDR lookup.
+    ///
+    /// `subnets` is an untyped array in the public schema, so each element is kept as JSON.
+    pub struct CidrNetwork {
+        cidr: String,
+        #[serde(rename = "type")]
+        network_type: String,
+        deep_count: i64,
+        total_announced: i64,
+        size: i64,
+        bogons_count: i64,
+        subnets: Vec<Value>,
+        registry: String,
+        registry_status: String,
+        registered_country: String,
+        registered_country_name: String,
+        organisation: String,
+        is_reachable_globally: bool,
+        is_bogon: bool,
+        bgp_prefix: String,
+        bgp_prefix_network_address: String,
+        bgp_prefix_last_address: String,
+        total_addresses: i64,
+        carriers: Vec<Carrier>,
+        via_carriers: Vec<AsnPeer>,
+        total_subnets: i64,
+    }
+}
+
+model! {
+    /// The focused network object on a CIDR lookup, including typed subnets.
+    pub struct CidrNetworkDetail {
+        registry: String,
+        registry_status: String,
+        registered_country: String,
+        registered_country_name: String,
+        organisation: String,
+        is_reachable_globally: bool,
+        is_bogon: bool,
+        bgp_prefix: String,
+        bgp_prefix_network_address: String,
+        bgp_prefix_last_address: String,
+        total_addresses: i64,
+        carriers: Vec<Carrier>,
+        via_carriers: Vec<AsnPeer>,
+        total_subnets: i64,
+        subnets: Vec<Subnet>,
+    }
+}
+
+response! {
+    /// Networks announced inside a CIDR.
+    pub struct NetworkByCidrResponse {
+        cidr: String,
+        parent: String,
+        networks: Vec<CidrNetwork>,
+        network: CidrNetworkDetail,
+    }
+}
+
+model! {
+    /// One Tor exit node.
+    pub struct TorExitNode {
+        ip: String,
+        country_name: String,
+        country_code: String,
+        carriers: Vec<Carrier>,
+    }
+}
+
+response! {
+    /// One page of geolocated Tor exit nodes.
+    pub struct TorExitNodesResponse {
+        total: i64,
+        offset: i64,
+        batch: i64,
+        nodes: Vec<TorExitNode>,
+    }
+}
+
+response! {
+    /// Network registration for an IP address.
+    pub struct NetworkByIpResponse {
+        ip: String,
+        registry: String,
+        registry_status: String,
+        registered_country: String,
+        registered_country_name: String,
+        organisation: String,
+        is_reachable_globally: bool,
+        is_bogon: bool,
+        bgp_prefix: String,
+        bgp_prefix_network_address: String,
+        bgp_prefix_last_address: String,
+        total_addresses: i64,
+        carriers: Vec<Carrier>,
+        via_carriers: Vec<AsnPeer>,
+    }
 }

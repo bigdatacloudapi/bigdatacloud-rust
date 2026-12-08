@@ -1,158 +1,178 @@
 use crate::error::Result;
 use crate::http_client::HttpClient;
 use crate::models::{
-    AsnInfoResponse, CountryByIpResponse, CountryInfo, HazardReport, IpGeolocationFullResponse,
+    AsnInfoResponse, Country, CountryByIpResponse, HazardReport, IpGeolocationFullResponse,
     IpGeolocationResponse, IpGeolocationWithConfidenceAreaResponse, NetworkByIpResponse,
     TimezoneResponse, UserAgentResponse, UserRisk,
 };
-use std::collections::HashMap;
+use crate::query::Query;
+use crate::validate::required;
 
-/// IP Geolocation package — 13 endpoints.
-#[derive(Clone)]
+/// IP Geolocation package.
+#[derive(Clone, Debug)]
 pub struct IpGeolocationApi {
     http: HttpClient,
 }
 
 impl IpGeolocationApi {
-    pub fn new(http: HttpClient) -> Self {
+    pub(crate) fn new(http: HttpClient) -> Self {
         Self { http }
     }
 
-    /// Returns geolocation data for an IP address. Pass `None` to use the caller's IP.
-    pub fn get(&self, ip: Option<&str>, locality_language: &str) -> Result<IpGeolocationResponse> {
+    /// Geolocation for an IP address.
+    ///
+    /// Pass `None` for `ip` to use the caller's address. An empty
+    /// `locality_language` is omitted (the server defaults to `en`).
+    pub async fn get(
+        &self,
+        ip: Option<&str>,
+        locality_language: &str,
+    ) -> Result<IpGeolocationResponse> {
         self.http
-            .get("ip-geolocation", params(ip, locality_language))
+            .get_json("/data/ip-geolocation", &ip_language(ip, locality_language))
+            .await
     }
 
-    /// Returns geolocation including confidence area polygon(s).
-    pub fn get_with_confidence_area(
+    /// Geolocation including the confidence-area polygon.
+    pub async fn get_with_confidence_area(
         &self,
         ip: Option<&str>,
         locality_language: &str,
     ) -> Result<IpGeolocationWithConfidenceAreaResponse> {
-        self.http.get(
-            "ip-geolocation-with-confidence",
-            params(ip, locality_language),
-        )
+        self.http
+            .get_json(
+                "/data/ip-geolocation-with-confidence",
+                &ip_language(ip, locality_language),
+            )
+            .await
     }
 
-    /// Returns full geolocation including confidence area and hazard report.
-    pub fn get_full(
+    /// Geolocation, confidence area and hazard report.
+    pub async fn get_full(
         &self,
         ip: Option<&str>,
         locality_language: &str,
     ) -> Result<IpGeolocationFullResponse> {
         self.http
-            .get("ip-geolocation-full", params(ip, locality_language))
+            .get_json(
+                "/data/ip-geolocation-full",
+                &ip_language(ip, locality_language),
+            )
+            .await
     }
 
-    /// Returns country information for an IP address.
-    pub fn get_country_by_ip(
+    /// Country for an IP address.
+    pub async fn get_country_by_ip(
         &self,
         ip: Option<&str>,
         locality_language: &str,
     ) -> Result<CountryByIpResponse> {
         self.http
-            .get("country-by-ip", params(ip, locality_language))
+            .get_json("/data/country-by-ip", &ip_language(ip, locality_language))
+            .await
     }
 
-    /// Returns detailed information about a country by ISO code.
-    pub fn get_country_info(
+    /// Country reference data for an ISO code.
+    ///
+    /// An empty `locality_language` is omitted.
+    pub async fn get_country_info(&self, code: &str, locality_language: &str) -> Result<Country> {
+        required(code, "code")?;
+        let mut query = Query::new();
+        query.push("code", code);
+        query.text_or_omit("localityLanguage", locality_language);
+        self.http.get_json("/data/country-info", &query).await
+    }
+
+    /// Hazard report for an IP address. Pass `None` to use the caller's address.
+    pub async fn get_hazard_report(&self, ip: Option<&str>) -> Result<HazardReport> {
+        self.http
+            .get_json("/data/hazard-report", &ip_only(ip))
+            .await
+    }
+
+    /// Risk band for an IP address. Pass `None` to use the caller's address.
+    pub async fn get_user_risk(&self, ip: Option<&str>) -> Result<UserRisk> {
+        self.http.get_json("/data/user-risk", &ip_only(ip)).await
+    }
+
+    /// Short ASN record. `asn` may be numeric (`14618`) or prefixed (`AS14618`).
+    pub async fn get_asn_info(
         &self,
-        country_code: &str,
+        asn: &str,
         locality_language: &str,
-    ) -> Result<CountryInfo> {
-        let mut p = HashMap::new();
-        p.insert("code".to_string(), country_code.to_string());
-        p.insert(
-            "localityLanguage".to_string(),
-            locality_language.to_string(),
-        );
-        self.http.get("country-info", p)
+    ) -> Result<AsnInfoResponse> {
+        required(asn, "asn")?;
+        let mut query = Query::new();
+        query.push("asn", asn);
+        query.text_or_omit("localityLanguage", locality_language);
+        self.http.get_json("/data/asn-info", &query).await
     }
 
-    /// Returns a list of all countries with full details.
-    pub fn get_all_countries(&self, locality_language: &str) -> Result<Vec<CountryInfo>> {
-        let mut p = HashMap::new();
-        p.insert(
-            "localityLanguage".to_string(),
-            locality_language.to_string(),
-        );
-        self.http.get("countries", p)
-    }
-
-    /// Returns a detailed hazard and threat report for an IP address.
-    pub fn get_hazard_report(&self, ip: Option<&str>) -> Result<HazardReport> {
-        self.http.get("hazard-report", opt_ip(ip))
-    }
-
-    /// Returns a risk assessment suitable for e-commerce and sign-up flows.
-    pub fn get_user_risk(&self, ip: Option<&str>) -> Result<UserRisk> {
-        self.http.get("user-risk", opt_ip(ip))
-    }
-
-    /// Returns short ASN information (no peers/transit lists).
-    pub fn get_asn_info(&self, asn: &str, locality_language: &str) -> Result<AsnInfoResponse> {
-        let mut p = HashMap::new();
-        p.insert("asn".to_string(), asn.to_string());
-        p.insert(
-            "localityLanguage".to_string(),
-            locality_language.to_string(),
-        );
-        self.http.get("asn-info", p)
-    }
-
-    /// Returns detailed network information for an IP address.
-    pub fn get_network_by_ip(
+    /// Network registration for an IP address.
+    ///
+    /// Pass `None` for `ip` to use the caller's address. An empty
+    /// `locality_language` is omitted.
+    pub async fn get_network_by_ip(
         &self,
-        ip: &str,
+        ip: Option<&str>,
         locality_language: &str,
     ) -> Result<NetworkByIpResponse> {
-        let mut p = HashMap::new();
-        p.insert("ip".to_string(), ip.to_string());
-        p.insert(
-            "localityLanguage".to_string(),
-            locality_language.to_string(),
-        );
-        self.http.get("network-by-ip", p)
+        self.http
+            .get_json("/data/network-by-ip", &ip_language(ip, locality_language))
+            .await
     }
 
-    /// Returns timezone information for an IANA timezone ID (e.g. "Australia/Sydney").
-    pub fn get_timezone_by_iana_id(&self, iana_time_zone_id: &str) -> Result<TimezoneResponse> {
-        let mut p = HashMap::new();
-        p.insert("timeZoneId".to_string(), iana_time_zone_id.to_string());
-        self.http.get("timezone-info", p)
+    /// Time zone for an IANA id such as `Australia/Sydney`.
+    ///
+    /// `utc_reference` is a Unix timestamp. `None` omits it (the server uses `0`,
+    /// meaning the current time).
+    pub async fn get_timezone_by_iana_id(
+        &self,
+        time_zone_id: &str,
+        utc_reference: Option<i64>,
+    ) -> Result<TimezoneResponse> {
+        required(time_zone_id, "timeZoneId")?;
+        let mut query = Query::new();
+        query.push("timeZoneId", time_zone_id);
+        if let Some(reference) = utc_reference {
+            query.number("utcReference", reference);
+        }
+        self.http.get_json("/data/timezone-info", &query).await
     }
 
-    /// Returns timezone information for an IP address.
-    pub fn get_timezone_by_ip(&self, ip: Option<&str>) -> Result<TimezoneResponse> {
-        self.http.get("timezone-by-ip", opt_ip(ip))
+    /// Time zone for an IP address.
+    ///
+    /// Pass `None` for `ip` to use the caller's address. `utc_reference` is a
+    /// Unix timestamp; `None` omits it.
+    pub async fn get_timezone_by_ip(
+        &self,
+        ip: Option<&str>,
+        utc_reference: Option<i64>,
+    ) -> Result<TimezoneResponse> {
+        let mut query = ip_only(ip);
+        if let Some(reference) = utc_reference {
+            query.number("utcReference", reference);
+        }
+        self.http.get_json("/data/timezone-by-ip", &query).await
     }
 
-    /// Parses a User-Agent string into device, OS and browser info.
-    pub fn parse_user_agent(&self, user_agent_string: &str) -> Result<UserAgentResponse> {
-        let mut p = HashMap::new();
-        p.insert("userAgentRaw".to_string(), user_agent_string.to_string());
-        self.http.get("user-agent-info", p)
+    /// Parse a user-agent string.
+    pub async fn parse_user_agent(&self, user_agent_raw: &str) -> Result<UserAgentResponse> {
+        required(user_agent_raw, "userAgentRaw")?;
+        let mut query = Query::new();
+        query.push("userAgentRaw", user_agent_raw);
+        self.http.get_json("/data/user-agent-info", &query).await
     }
 }
 
-fn params(ip: Option<&str>, locality_language: &str) -> HashMap<String, String> {
-    let mut p = HashMap::new();
-    if let Some(ip) = ip {
-        p.insert("ip".to_string(), ip.to_string());
-    }
-    p.insert(
-        "localityLanguage".to_string(),
-        locality_language.to_string(),
-    );
-    p
+fn ip_only(ip: Option<&str>) -> Query {
+    let mut query = Query::new();
+    query.text("ip", ip);
+    query
 }
 
-fn opt_ip(ip: Option<&str>) -> HashMap<String, String> {
-    let mut p = HashMap::new();
-    if let Some(ip) = ip {
-        p.insert("ip".to_string(), ip.to_string());
-    }
-    p
+fn ip_language(ip: Option<&str>, locality_language: &str) -> Query {
+    let mut query = ip_only(ip);
+    query.text_or_omit("localityLanguage", locality_language);
+    query
 }

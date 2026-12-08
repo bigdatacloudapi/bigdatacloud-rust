@@ -1,134 +1,232 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-/// A latitude/longitude coordinate used in confidence area polygons.
-#[derive(Debug, Clone, Deserialize)]
-pub struct GeoPoint {
-    pub latitude: f64,
-    pub longitude: f64,
+model! {
+    /// An ISO 639 administrative language of a country.
+    pub struct IsoLanguage {
+        iso_alpha3: String,
+        iso_alpha2: String,
+        iso_name: String,
+        native_name: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Currency {
-    pub numeric_code: Option<i32>,
-    pub code: Option<String>,
-    pub name: Option<String>,
-    pub iso_name: Option<String>,
+model! {
+    /// ISO 4217 currency metadata.
+    pub struct Currency {
+        numeric_code: i64,
+        code: String,
+        name: String,
+        minor_units: i64,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct WBClassification {
-    pub id: Option<String>,
-    pub value: Option<String>,
+model! {
+    /// A World Bank region or income classification.
+    pub struct WorldBankClass {
+        id: String,
+        iso2_code: String,
+        value: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CountryInfo {
-    pub iso_alpha2: Option<String>,
-    pub iso_alpha3: Option<String>,
-    pub m49_code: Option<i32>,
-    pub name: Option<String>,
-    pub iso_name: Option<String>,
-    pub iso_name_full: Option<String>,
-    pub un_region: Option<String>,
-    pub calling_code: Option<String>,
-    pub country_flag_emoji: Option<String>,
-    pub currency: Option<Currency>,
-    pub wb_region: Option<WBClassification>,
-    pub wb_income_level: Option<WBClassification>,
+response! {
+    /// Country reference data.
+    ///
+    /// `raw()` is populated when this value is the country-info response.
+    /// Nested under another response, `raw()` is null and unknown fields still land in `extra`.
+    pub struct Country {
+        iso_alpha2: String,
+        iso_alpha3: String,
+        m49_code: i64,
+        name: String,
+        iso_name: String,
+        iso_name_full: String,
+        iso_admin_languages: Vec<IsoLanguage>,
+        un_region: String,
+        currency: Currency,
+        wb_region: WorldBankClass,
+        wb_income_level: WorldBankClass,
+        calling_code: String,
+        country_flag_emoji: String,
+        wikidata_id: String,
+        geoname_id: i64,
+        is_independent: bool,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Location {
-    pub continent: Option<String>,
-    pub continent_code: Option<String>,
-    pub is_european_union: Option<bool>,
-    pub city: Option<String>,
-    #[serde(rename = "localityName")]
-    pub locality: Option<String>,
-    pub postcode: Option<String>,
-    pub plus_code: Option<String>,
-    pub principal_subdivision: Option<String>,
-    pub principal_subdivision_code: Option<String>,
-    pub country_name: Option<String>,
-    pub country_code: Option<String>,
+model! {
+    /// One administrative or informative locality in a hierarchy.
+    pub struct LocalityArea {
+        name: String,
+        description: String,
+        iso_name: String,
+        order: i64,
+        admin_level: i64,
+        iso_code: String,
+        wikidata_id: String,
+        geoname_id: i64,
+        china_admin_code: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AdministrativeArea {
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub iso_name: Option<String>,
-    pub iso_code: Option<String>,
-    pub admin_level: Option<i32>,
-    pub order: Option<i32>,
+model! {
+    /// Ordered administrative and informative locality lists.
+    pub struct LocalityInfo {
+        administrative: Vec<LocalityArea>,
+        informative: Vec<LocalityArea>,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct LocalityInfo {
-    pub administrative: Option<Vec<AdministrativeArea>>,
-    pub informative: Option<Vec<AdministrativeArea>>,
+model! {
+    /// United States FIPS place codes, when the locality is in the US.
+    pub struct Fips {
+        state: String,
+        county: String,
+        county_subdivision: String,
+        place: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Carrier {
-    pub asn: Option<String>,
-    pub asn_numeric: Option<i64>,
-    pub organisation: Option<String>,
+response! {
+    /// Time zone calculation.
+    ///
+    /// `raw()` is populated for time-zone endpoints. Nested under a geolocation
+    /// or reverse-geocode response, use the parent `raw()`.
+    pub struct TimezoneResponse {
+        iana_time_id: String,
+        display_name: String,
+        effective_time_zone_full: String,
+        effective_time_zone_short: String,
+        utc_offset_seconds: i64,
+        utc_offset: String,
+        is_daylight_saving_time: bool,
+        local_time: String,
+        utc_time: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Network {
-    pub registry: Option<String>,
-    pub registry_status: Option<String>,
-    pub registered_country: Option<String>,
-    pub registered_country_name: Option<String>,
-    pub organisation: Option<String>,
-    pub bgp_prefix: Option<String>,
-    pub asn: Option<String>,
-    pub is_bogon: Option<bool>,
-    pub carriers: Option<Vec<Carrier>>,
+model! {
+    /// One vertex of a confidence-area polygon.
+    pub struct GeoPoint {
+        latitude: f64,
+        longitude: f64,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TimezoneResponse {
-    pub iana_time_id: Option<String>,
-    pub display_name: Option<String>,
-    pub utc_offset: Option<String>,
-    pub utc_offset_seconds: Option<i32>,
-    pub is_daylight_saving_time: Option<bool>,
-    pub local_time: Option<String>,
+impl GeoPoint {
+    /// A point with both coordinates set.
+    pub fn new(latitude: f64, longitude: f64) -> Self {
+        Self {
+            latitude: Some(latitude),
+            longitude: Some(longitude),
+            extra: crate::models::Map::new(),
+        }
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct UserRisk {
-    pub risk: Option<String>,
-    pub description: Option<String>,
+model! {
+    /// An autonomous system, including registration and prefix totals.
+    ///
+    /// Shorter ASN objects leave the fields they do not return as `None`.
+    pub struct Carrier {
+        asn: String,
+        asn_numeric: i64,
+        organisation: String,
+        name: String,
+        registry: String,
+        registered_country: String,
+        registered_country_name: String,
+        registration_date: String,
+        registration_last_change: String,
+        total_ipv4_addresses: i64,
+        total_ipv4_prefixes: i64,
+        total_ipv4_bogon_prefixes: i64,
+        total_ipv6_prefixes: i64,
+        total_ipv6_bogon_prefixes: i64,
+        rank: i64,
+        rank_text: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HazardReport {
-    pub is_known_as_tor_server: Option<bool>,
-    pub is_known_as_vpn: Option<bool>,
-    pub is_known_as_proxy: Option<bool>,
-    pub is_known_as_datacenter: Option<bool>,
-    pub is_known_as_bot: Option<bool>,
-    pub is_spamhaus_drop: Option<bool>,
-    pub is_spamhaus_edrop: Option<bool>,
-    pub is_spamhaus_asn_drop: Option<bool>,
-    pub is_blacklisted_uceprotect: Option<bool>,
-    pub is_blacklisted_blocklist_de: Option<bool>,
-    pub is_blacklisted_aa_tools: Option<bool>,
-    pub hosting_likelihood: Option<i32>,
-    pub is_hosting_asn: Option<bool>,
-    pub is_cellular: Option<bool>,
-    pub security_threat: Option<String>,
-    pub user_risk: Option<UserRisk>,
+model! {
+    /// A short ASN reference used for peers, upstreams and via-carriers.
+    pub struct AsnPeer {
+        asn: String,
+        asn_numeric: i64,
+        organisation: String,
+        name: String,
+        registry: String,
+        registered_country: String,
+        registered_country_name: String,
+        total_ipv4_addresses: i64,
+        rank: i64,
+        rank_text: String,
+    }
+}
+
+response! {
+    /// Hazard indicators for an IP address.
+    ///
+    /// `is_anycast` is part of the live response. It is nullable because older
+    /// responses omit it.
+    pub struct HazardReport {
+        is_known_as_tor_server: bool,
+        is_known_as_vpn: bool,
+        is_known_as_proxy: bool,
+        is_spamhaus_drop: bool,
+        is_spamhaus_edrop: bool,
+        is_spamhaus_asn_drop: bool,
+        is_blacklisted_uceprotect: bool,
+        is_blacklisted_blocklist_de: bool,
+        is_known_as_mail_server: bool,
+        mail_server_domain: String,
+        is_known_as_public_router: bool,
+        is_bogon: bool,
+        is_unreachable: bool,
+        hosting_likelihood: i64,
+        is_hosting_asn: bool,
+        is_cellular: bool,
+        i_cloud_private_relay: bool,
+        is_anycast: bool,
+    }
+}
+
+model! {
+    /// BGP network object nested under an IP geolocation response.
+    pub struct Network {
+        registry: String,
+        registry_status: String,
+        registered_country: String,
+        registered_country_name: String,
+        organisation: String,
+        is_reachable_globally: bool,
+        is_bogon: bool,
+        bgp_prefix: String,
+        bgp_prefix_network_address: String,
+        bgp_prefix_last_address: String,
+        total_addresses: i64,
+        carriers: Vec<Carrier>,
+        via_carriers: Vec<AsnPeer>,
+    }
+}
+
+model! {
+    /// Locality portion of an IP geolocation response.
+    pub struct Location {
+        principal_subdivision: String,
+        iso_principal_subdivision: String,
+        iso_principal_subdivision_code: String,
+        continent: String,
+        continent_code: String,
+        city: String,
+        locality_name: String,
+        postcode: String,
+        latitude: f64,
+        longitude: f64,
+        plus_code: String,
+        fips: Fips,
+        csd_code: String,
+        time_zone: TimezoneResponse,
+        locality_info: LocalityInfo,
+    }
 }

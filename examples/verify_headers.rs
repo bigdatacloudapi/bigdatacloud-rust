@@ -1,36 +1,30 @@
-//! Verifies User-Agent, error descriptions, and confidence-area splitting.
-//! Run: BIGDATACLOUD_API_KEY=your-key cargo run --example verify_headers
+//! Shows confidence-area splitting and a typed error for a rejected key.
+//! Run: `BIGDATACLOUD_API_KEY=... cargo run --example verify_headers`
 
-use bigdatacloud::{confidence_area::split_into_polygons, Client, Error};
+use bigdatacloud::confidence_area::split_into_polygons;
+use bigdatacloud::{Client, EXAMPLE_IP};
 
-fn main() {
-    let client = Client::from_environment().expect("Failed to create client");
-
-    let g = client
+#[tokio::main]
+async fn main() -> bigdatacloud::Result<()> {
+    let client = Client::from_environment()?;
+    let geo = client
         .ip_geolocation
-        .get_full(Some("1.1.1.1"), "en")
-        .expect("live call failed");
-
+        .get_full(Some(EXAMPLE_IP), "en")
+        .await?;
+    let rings = split_into_polygons(geo.confidence_area.as_deref().unwrap_or(&[]));
     println!(
-        "LIVE ip={} country={}",
-        g.ip.as_deref().unwrap_or("?"),
-        g.country
+        "ip {} rings {} anycast {:?}",
+        geo.ip.as_deref().unwrap_or(""),
+        rings.len(),
+        geo.hazard_report
             .as_ref()
-            .and_then(|c| c.name.as_deref())
-            .unwrap_or("?")
+            .and_then(|report| report.is_anycast)
     );
 
-    let rings = split_into_polygons(g.confidence_area.as_deref().unwrap_or(&[]));
-    println!("rings={}", rings.len());
-
-    let bad = Client::new("INVALID").expect("client");
-    match bad.ip_geolocation.get(Some("1.1.1.1"), "en") {
-        Err(Error::Api {
-            status_code,
-            description,
-            ..
-        }) => println!("ERR status={} desc={:?}", status_code, description),
-        Err(e) => println!("unexpected error: {}", e),
+    let rejected = Client::new("rejected-example")?;
+    match rejected.ip_geolocation.get(Some(EXAMPLE_IP), "en").await {
         Ok(_) => println!("unexpected success"),
+        Err(err) => println!("kind {} status {:?}", err.kind(), err.status()),
     }
+    Ok(())
 }

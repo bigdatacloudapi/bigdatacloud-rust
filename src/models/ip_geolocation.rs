@@ -1,57 +1,84 @@
-use super::common::*;
-use serde::Deserialize;
+use super::{Country, HazardReport, Location, Network};
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct IpGeolocationResponse {
-    pub ip: Option<String>,
-    pub country: Option<CountryInfo>,
-    pub location: Option<Location>,
-    pub network: Option<Network>,
-    pub last_updated: Option<String>,
+response! {
+    /// IP geolocation for one address.
+    pub struct IpGeolocationResponse {
+        ip: String,
+        locality_language_requested: String,
+        is_reachable_globally: bool,
+        country: Country,
+        location: Location,
+        last_updated: String,
+        network: Network,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct IpGeolocationWithConfidenceAreaResponse {
-    pub ip: Option<String>,
-    pub country: Option<CountryInfo>,
-    pub location: Option<Location>,
-    pub network: Option<Network>,
-    pub confidence: Option<String>,
-    pub confidence_area: Option<Vec<GeoPoint>>,
-    pub last_updated: Option<String>,
+response! {
+    /// IP geolocation plus the confidence area.
+    pub struct IpGeolocationWithConfidenceAreaResponse {
+        ip: String,
+        locality_language_requested: String,
+        is_reachable_globally: bool,
+        country: Country,
+        location: Location,
+        last_updated: String,
+        network: Network,
+        confidence: String,
+        confidence_area: Vec<super::GeoPoint>,
+        deployment_extent_km: i64,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct IpGeolocationFullResponse {
-    pub ip: Option<String>,
-    pub country: Option<CountryInfo>,
-    pub location: Option<Location>,
-    pub network: Option<Network>,
-    pub confidence: Option<String>,
-    pub confidence_area: Option<Vec<GeoPoint>>,
-    pub security_threat: Option<String>,
-    pub hazard_report: Option<HazardReport>,
-    pub last_updated: Option<String>,
+response! {
+    /// IP geolocation, confidence area and hazard report.
+    pub struct IpGeolocationFullResponse {
+        ip: String,
+        locality_language_requested: String,
+        is_reachable_globally: bool,
+        country: Country,
+        location: Location,
+        last_updated: String,
+        network: Network,
+        confidence: String,
+        confidence_area: Vec<super::GeoPoint>,
+        security_threat: String,
+        deployment_extent_km: i64,
+        hazard_report: HazardReport,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CountryByIpResponse {
-    pub ip: Option<String>,
-    pub country: Option<CountryInfo>,
+response! {
+    /// Country resolved from an IP address.
+    pub struct CountryByIpResponse {
+        ip: String,
+        locality_language_requested: String,
+        is_reachable_globally: bool,
+        country: Country,
+        last_updated: String,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UserAgentResponse {
-    pub user_agent_raw: Option<String>,
-    pub user_agent_display: Option<String>,
-    pub user_agent: Option<String>,
-    pub device: Option<String>,
-    pub os: Option<String>,
-    pub is_mobile: Option<bool>,
-    pub is_spider: Option<bool>,
+response! {
+    /// Parsed user-agent string.
+    pub struct UserAgentResponse {
+        device: String,
+        os: String,
+        user_agent: String,
+        family: String,
+        version_major: String,
+        version_minor: String,
+        version_patch: String,
+        is_spider: bool,
+        is_mobile: bool,
+        user_agent_display: String,
+    }
+}
+
+response! {
+    /// Coarse risk band for an IP address.
+    pub struct UserRisk {
+        risk: String,
+        description: String,
+    }
 }

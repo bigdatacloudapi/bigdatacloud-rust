@@ -1,26 +1,27 @@
-use super::common::CountryInfo;
-use serde::Deserialize;
+use super::Country;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PhoneValidationResponse {
-    pub is_valid: Option<bool>,
-    pub e164_format: Option<String>,
-    pub international_format: Option<String>,
-    pub national_format: Option<String>,
-    pub line_type: Option<String>,
-    pub location: Option<String>,
-    pub country: Option<CountryInfo>,
+response! {
+    /// Email address checks.
+    pub struct EmailVerificationResponse {
+        input_data: String,
+        is_valid: bool,
+        is_syntax_valid: bool,
+        is_mail_server_defined: bool,
+        is_known_spammer_domain: bool,
+        is_disposable: bool,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EmailVerificationResponse {
-    pub input_data: Option<String>,
-    pub is_valid: Option<bool>,
-    pub is_syntax_valid: Option<bool>,
-    pub is_mail_server_defined: Option<bool>,
-    pub is_known_spammer_domain: Option<bool>,
-    pub is_disposable: Option<bool>,
-    pub is_valid_for_receiving: Option<bool>,
+response! {
+    /// Phone number validation.
+    pub struct PhoneValidationResponse {
+        is_valid: bool,
+        e164_format: String,
+        international_format: String,
+        national_format: String,
+        location: String,
+        line_type: String,
+        country: Country,
+    }
 }
