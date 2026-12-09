@@ -19,7 +19,7 @@ bigdatacloud = "2.0"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-The crate requires Rust 1.88. HTTP uses [reqwest](https://docs.rs/reqwest) 0.13 with rustls, so a Linux build does not need OpenSSL headers. reqwest 0.13 renamed the `rustls-tls` feature to `rustls`. The crypto provider is aws-lc-rs, and certificate roots come from the platform verifier.
+The crate requires Rust 1.88. HTTP uses [reqwest](https://docs.rs/reqwest) 0.13 with rustls, so a Linux build does not need OpenSSL headers. reqwest 0.13 renamed the `rustls-tls` feature to `rustls`. The crypto provider is aws-lc-rs, and certificate roots come from the platform verifier. A minimal or scratch container needs the `ca-certificates` package installed, because those roots come from the host trust store.
 
 A synchronous client is available behind the `blocking` feature. It uses the same rustls stack:
 
