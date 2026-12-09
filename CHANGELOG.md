@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0] - 2026-12-08
+## [2.0.0] - 2026-12-09
 
 ### Breaking
 
@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `client`, `http_client` and `models::*` modules are private. Use the re-exports at the crate root.
 - `get_asn_rank_list` and `get_tor_exit_nodes` take query structs.
 - Removed `Client::request` and `blocking::Client::request`. The crate covers exactly the 26 public endpoints.
+- The re-exported `reqwest` is 0.13. Its `rustls-tls` feature is now `rustls`. The rustls crypto provider is aws-lc-rs rather than ring, and certificate roots come from the platform verifier. Sending query parameters requires reqwest's `query` feature, which this crate enables.
 
 ### Added
 
@@ -41,7 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The minimum supported Rust version is 1.88, which the current rustls and IDNA stack requires.
 - User-Agent is `bigdatacloud-rust/<version> (rustc <version>)`.
 - Error display includes the server description when the body provides one.
-- `reqwest` is re-exported so a custom transport uses the same major version.
+- `reqwest` 0.13 is re-exported so a custom transport uses the same major version.
 
 ### Deprecated
 

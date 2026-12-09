@@ -31,7 +31,9 @@ default = []
 blocking = ["tokio/rt"]
 
 [dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# 0.13 renamed rustls-tls to rustls. The rustls crypto provider is aws-lc-rs.
+# query is off by default in 0.13 and is required to send parameters.
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
 serde = { version = "1", features = ["derive"] }
 # raw_value keeps the original response text. It does not change JSON parsing for other crates.
 serde_json = { version = "1", features = ["raw_value"] }

@@ -33,9 +33,10 @@ pub use api::{AsnRankQuery, BgpPrefixQuery, NetworkByCidrQuery, TorExitQuery};
 pub use client::{Client, ClientBuilder};
 pub use error::{Error, ErrorKind, Result};
 
-/// The HTTP stack this crate is built on.
+/// The HTTP stack this crate is built on (reqwest 0.13).
 ///
 /// Re-exported so a client passed to [`ClientBuilder::http_client`] uses the same major version.
+/// The `rustls-tls` feature from reqwest 0.12 is named `rustls` in 0.13.
 #[doc(no_inline)]
 pub use reqwest;
 

@@ -19,7 +19,7 @@ bigdatacloud = "2.0"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-The crate requires Rust 1.88. HTTP uses [reqwest](https://docs.rs/reqwest) with rustls, so a Linux build does not need OpenSSL headers.
+The crate requires Rust 1.88. HTTP uses [reqwest](https://docs.rs/reqwest) 0.13 with rustls, so a Linux build does not need OpenSSL headers. reqwest 0.13 renamed the `rustls-tls` feature to `rustls`. The crypto provider is aws-lc-rs, and certificate roots come from the platform verifier.
 
 A synchronous client is available behind the `blocking` feature. It uses the same rustls stack:
 
@@ -47,7 +47,7 @@ The client sends the key in the `x-bdc-key` header on every request. The key is 
 
 Use this crate from your server. A browser or mobile app should call a keyless client-side package instead, such as [bigdatacloud-reverse-geocode-client](https://www.bigdatacloud.com/free-api) or [@bigdatacloudapi/react-reverse-geocode-client](https://www.bigdatacloud.com/free-api). See the [free client-side APIs](https://www.bigdatacloud.com/free-api).
 
-`Client::builder()` sets the base URL (default `https://api-bdc.net`), a 30 second timeout that covers reading the body, and up to two retries (three attempts in total) on network failures, timeouts and any HTTP 5xx. 429 and every other 4xx are not retried. Retries use exponential backoff with jitter and apply only to idempotent GET requests. You can pass your own `reqwest::Client`. Build that client with `reqwest::redirect::Policy::none()` so the key is not sent to another host. The default client already uses that policy. A custom client must already be configured for rustls if you need that backend.
+`Client::builder()` sets the base URL (default `https://api-bdc.net`), a 30 second timeout that covers reading the body, and up to two retries (three attempts in total) on network failures, timeouts and any HTTP 5xx. 429 and every other 4xx are not retried. Retries use exponential backoff with jitter and apply only to idempotent GET requests. You can pass your own `reqwest::Client` from the re-exported 0.13. Build that client with `reqwest::redirect::Policy::none()` so the key is not sent to another host. The default client already uses that policy. Enable reqwest's `rustls` feature (the 0.12 name was `rustls-tls`) when the custom client should use the same backend.
 
 The synchronous client has the same methods and the same header:
 

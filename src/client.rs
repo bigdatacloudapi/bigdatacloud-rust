@@ -133,6 +133,8 @@ impl ClientBuilder {
     ///
     /// The SDK still sets `x-bdc-key`, `Accept` and `User-Agent` on every request.
     /// Timeout and TLS follow the supplied client. The timeout must cover reading the body.
+    /// This crate re-exports reqwest 0.13 and enables its `rustls` feature. That feature
+    /// was named `rustls-tls` in reqwest 0.12. The crypto provider is aws-lc-rs.
     pub fn http_client(mut self, http: reqwest::Client) -> Self {
         self.http = Some(http);
         self
