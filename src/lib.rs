@@ -64,8 +64,11 @@ pub const EXAMPLE_TIME_ZONE: &str = "Australia/Sydney";
 /// Example email address.
 pub const EXAMPLE_EMAIL: &str = "support@bigdatacloud.com";
 
-/// Example phone number, paired with [`EXAMPLE_PHONE_COUNTRY`].
-pub const EXAMPLE_PHONE: &str = "201+867-5309";
+/// Example phone number in international form, paired with [`EXAMPLE_PHONE_COUNTRY`].
+///
+/// ACMA reserves this fictional mobile (`0491 570 006`) for creative works, so it
+/// never reaches a real person. Always use the international form.
+pub const EXAMPLE_PHONE: &str = "+61491570006";
 
-/// Example phone country code.
-pub const EXAMPLE_PHONE_COUNTRY: &str = "us";
+/// ISO 3166-1 alpha-2 country code for [`EXAMPLE_PHONE`].
+pub const EXAMPLE_PHONE_COUNTRY: &str = "au";

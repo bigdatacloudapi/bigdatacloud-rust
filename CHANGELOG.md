@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - User-Agent is `bigdatacloud-rust/<version> (rustc <version>)`.
 - Error display includes the server description when the body provides one.
 - `reqwest` 0.13 is re-exported so a custom transport uses the same major version.
+- The example phone number is `+61491570006` and the example phone country code is `au`. ACMA reserves this fictional mobile for creative works.
 
 ### Deprecated
 

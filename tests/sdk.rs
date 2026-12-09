@@ -705,6 +705,10 @@ async fn verification_and_reverse_geocoding_round_trip() {
     .await;
     mount_checked(&server, "phone-number-validate-by-ip", &phone_ip, |req| {
         let query = query_of(req);
+        assert_eq!(
+            query.get("number").map(String::as_str),
+            Some(bigdatacloud::EXAMPLE_PHONE)
+        );
         assert!(!query.contains_key("ip"));
         assert!(!query.contains_key("localityLanguage"));
         assert!(!query.contains_key("countryCode"));
@@ -1112,12 +1116,12 @@ async fn client_side_validation_does_not_send() {
             .expect_err("email"),
         client
             .verification
-            .validate_phone("", "us", None)
+            .validate_phone("", bigdatacloud::EXAMPLE_PHONE_COUNTRY, None)
             .await
             .expect_err("number"),
         client
             .verification
-            .validate_phone("201+867-5309", "", None)
+            .validate_phone(bigdatacloud::EXAMPLE_PHONE, "", None)
             .await
             .expect_err("country"),
         client

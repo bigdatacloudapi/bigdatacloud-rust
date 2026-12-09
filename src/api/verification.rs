@@ -17,7 +17,7 @@ impl VerificationApi {
 
     /// Validate a phone number in a country.
     ///
-    /// `country_code` is an ISO 3166-1 alpha-2 code such as `us`. An empty
+    /// `country_code` is an ISO 3166-1 alpha-2 code such as `au`. An empty
     /// `locality_language` is omitted (pass `None` to omit it).
     pub async fn validate_phone(
         &self,
