@@ -1,10 +1,10 @@
 [package]
 name = "bigdatacloud"
-version = "1.0.1"
+version = "2.0.0"
 edition = "2021"
-rust-version = "1.70"
+rust-version = "1.88"
 authors = ["BigDataCloud Pty Ltd <support@bigdatacloud.com>"]
-description = "Official Rust SDK for BigDataCloud APIs — IP Geolocation, Reverse Geocoding, Phone & Email Verification, Network Engineering"
+description = "Official Rust SDK for the BigDataCloud APIs: IP geolocation, reverse geocoding, phone and email verification, and network engineering"
 homepage = "https://www.bigdatacloud.com"
 repository = "https://github.com/bigdatacloudapi/bigdatacloud-rust"
 documentation = "https://docs.rs/bigdatacloud"
@@ -12,28 +12,46 @@ license = "MIT"
 keywords = ["ip-geolocation", "reverse-geocoding", "bigdatacloud", "geolocation", "network"]
 categories = ["api-bindings", "web-programming"]
 readme = "README.md"
+include = [
+    "/src/**",
+    "/build.rs",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+default = []
+# Synchronous wrappers around the async client. TLS stays on rustls.
+# The wrapper uses a current-thread runtime, so the multi-thread runtime stays off.
+blocking = ["tokio/rt"]
 
 [dependencies]
-reqwest = { version = "0.12", features = ["json", "blocking"] }
+# 0.13 renamed rustls-tls to rustls. The rustls crypto provider is aws-lc-rs.
+# query is off by default in 0.13 and is required to send parameters.
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+# raw_value keeps the original response text. It does not change JSON parsing for other crates.
+serde_json = { version = "1", features = ["raw_value"] }
+tokio = { version = "1", features = ["time"] }
 
 [dev-dependencies]
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tokio = { version = "1", features = ["macros", "rt", "time"] }
+wiremock = "0.6"
 
-[[example]]
-name = "ip_geolocation"
-path = "examples/ip_geolocation.rs"
+[[test]]
+name = "sdk"
+path = "tests/sdk.rs"
 
-[[example]]
-name = "reverse_geocoding"
-path = "examples/reverse_geocoding.rs"
+[[test]]
+name = "live"
+path = "tests/live.rs"
 
-[[example]]
-name = "verification"
-path = "examples/verification.rs"
-
-[[example]]
-name = "network_engineering"
-path = "examples/network_engineering.rs"
+[[test]]
+name = "blocking"
+path = "tests/blocking.rs"
+required-features = ["blocking"]

@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 20 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.rust }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.88.0", stable]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: ${{ matrix.rust }}
+          components: rustfmt, clippy
+      - name: Format
+        if: matrix.rust == 'stable'
+        run: cargo fmt --check
+      - name: Clippy
+        if: matrix.rust == 'stable'
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Test
+        run: |
+          cargo test --all-targets --features blocking
+          cargo test --doc --all-features
+      - name: Coverage check
+        if: matrix.rust == 'stable'
+        run: |
+          python3 scripts/sdk_coverage_check.py --manifest endpoints.json --src src --docs README.md --docs examples --docs tests --docs CHANGELOG.md
+          python3 scripts/sdk_coverage_check.py --self-test --manifest endpoints.json
+
+  live:
+    name: live
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: stable
+      - name: Live tests
+        env:
+          BIGDATACLOUD_API_KEY: ${{ secrets.BIGDATACLOUD_API_KEY }}
+        run: |
+          if [ -z "${BIGDATACLOUD_API_KEY}" ]; then
+            echo "BIGDATACLOUD_API_KEY is not configured; skipping live tests"
+            exit 0
+          fi
+          cargo test --test live

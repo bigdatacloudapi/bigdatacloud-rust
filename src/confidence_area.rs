@@ -1,29 +1,30 @@
 use crate::models::GeoPoint;
 
-/// Splits a flat confidence area point list into individual closed polygon rings.
+/// Splits a flat confidence-area point list into closed polygon rings.
 ///
-/// The `confidence_area` field from the API may encode multiple polygons in a flat Vec.
-/// Do NOT treat the entire Vec as a single polygon ring.
+/// The `confidence_area` array may encode several polygons one after another.
+/// Do not treat the whole list as a single ring.
 ///
 /// # Example
 /// ```no_run
-/// # use bigdatacloud::confidence_area::split_into_polygons;
-/// # use bigdatacloud::Client;
-/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let client = Client::from_environment()?;
-/// let geo = client.ip_geolocation.get_full(Some("1.1.1.1"), "en")?;
-/// let confidence_area = geo.confidence_area.unwrap_or_default();
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() -> bigdatacloud::Result<()> {
+/// use bigdatacloud::confidence_area::split_into_polygons;
 ///
-/// let polygons = split_into_polygons(&confidence_area);
-/// for (i, ring) in polygons.iter().enumerate() {
-///     println!("Ring {}: {} points", i + 1, ring.len());
-/// }
+/// let client = bigdatacloud::Client::from_environment()?;
+/// let geo = client
+///     .ip_geolocation
+///     .get_full(Some(bigdatacloud::EXAMPLE_IP), "en")
+///     .await?;
+/// let points = geo.confidence_area.as_deref().unwrap_or(&[]);
+/// let polygons = split_into_polygons(points);
+/// # let _ = polygons;
 /// # Ok(())
 /// # }
 /// ```
 pub fn split_into_polygons(points: &[GeoPoint]) -> Vec<Vec<GeoPoint>> {
     if points.is_empty() {
-        return vec![];
+        return Vec::new();
     }
 
     let mut polygons: Vec<Vec<GeoPoint>> = Vec::new();
@@ -31,9 +32,7 @@ pub fn split_into_polygons(points: &[GeoPoint]) -> Vec<Vec<GeoPoint>> {
 
     for point in points {
         if let Some(first) = current.first() {
-            if approx_equal(first.latitude, point.latitude)
-                && approx_equal(first.longitude, point.longitude)
-            {
+            if same_point(first, point) {
                 current.push(point.clone());
                 if current.len() >= 4 {
                     polygons.push(current.clone());
@@ -45,7 +44,6 @@ pub fn split_into_polygons(points: &[GeoPoint]) -> Vec<Vec<GeoPoint>> {
         current.push(point.clone());
     }
 
-    // Handle unclosed trailing polygon
     if current.len() >= 3 {
         current.push(current[0].clone());
         polygons.push(current);
@@ -59,6 +57,16 @@ pub fn is_multi_polygon(points: &[GeoPoint]) -> bool {
     split_into_polygons(points).len() > 1
 }
 
-fn approx_equal(a: f64, b: f64) -> bool {
-    (a - b).abs() < 1e-5
+fn same_point(left: &GeoPoint, right: &GeoPoint) -> bool {
+    match (
+        left.latitude,
+        left.longitude,
+        right.latitude,
+        right.longitude,
+    ) {
+        (Some(left_lat), Some(left_lon), Some(right_lat), Some(right_lon)) => {
+            (left_lat - right_lat).abs() < 1e-5 && (left_lon - right_lon).abs() < 1e-5
+        }
+        _ => false,
+    }
 }

@@ -1,43 +1,47 @@
-use super::common::*;
-use serde::Deserialize;
+use super::{Fips, LocalityInfo, TimezoneResponse};
+use serde::Serialize;
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReverseGeocodeResponse {
-    pub latitude: Option<f64>,
-    pub longitude: Option<f64>,
-    pub plus_code: Option<String>,
-    pub city: Option<String>,
-    #[serde(rename = "localityName")]
-    pub locality: Option<String>,
-    pub postcode: Option<String>,
-    pub principal_subdivision: Option<String>,
-    pub principal_subdivision_code: Option<String>,
-    pub country_name: Option<String>,
-    pub country_code: Option<String>,
-    pub continent: Option<String>,
-    pub continent_code: Option<String>,
-    pub is_european_union: Option<bool>,
-    pub locality_info: Option<LocalityInfo>,
+response! {
+    /// City-level reverse geocode.
+    pub struct ReverseGeocodeResponse {
+        latitude: f64,
+        longitude: f64,
+        locality_language_requested: String,
+        continent: String,
+        continent_code: String,
+        country_name: String,
+        country_code: String,
+        principal_subdivision: String,
+        principal_subdivision_code: String,
+        city: String,
+        locality: String,
+        postcode: String,
+        plus_code: String,
+        fips: Fips,
+        csd_code: String,
+        locality_info: LocalityInfo,
+    }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReverseGeocodeWithTimezoneResponse {
-    pub latitude: Option<f64>,
-    pub longitude: Option<f64>,
-    pub plus_code: Option<String>,
-    pub city: Option<String>,
-    #[serde(rename = "localityName")]
-    pub locality: Option<String>,
-    pub postcode: Option<String>,
-    pub principal_subdivision: Option<String>,
-    pub principal_subdivision_code: Option<String>,
-    pub country_name: Option<String>,
-    pub country_code: Option<String>,
-    pub continent: Option<String>,
-    pub continent_code: Option<String>,
-    pub is_european_union: Option<bool>,
-    pub locality_info: Option<LocalityInfo>,
-    pub time_zone: Option<TimezoneResponse>,
+response! {
+    /// Reverse geocode plus the time zone at those coordinates.
+    pub struct ReverseGeocodeWithTimezoneResponse {
+        latitude: f64,
+        longitude: f64,
+        locality_language_requested: String,
+        continent: String,
+        continent_code: String,
+        country_name: String,
+        country_code: String,
+        principal_subdivision: String,
+        principal_subdivision_code: String,
+        city: String,
+        locality: String,
+        postcode: String,
+        plus_code: String,
+        fips: Fips,
+        csd_code: String,
+        locality_info: LocalityInfo,
+        time_zone: TimezoneResponse,
+    }
 }
