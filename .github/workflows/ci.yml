@@ -44,6 +44,8 @@ jobs:
   live:
     name: live
     runs-on: ubuntu-latest
+    # Pull requests skip this job. Fork PRs do not receive repository or
+    # organization secrets, so requiring the key there would fail contributor CI.
     if: >-
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
@@ -53,12 +55,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: stable
-      - name: Live tests
+      - name: Require API key
         env:
           BIGDATACLOUD_API_KEY: ${{ secrets.BIGDATACLOUD_API_KEY }}
         run: |
           if [ -z "${BIGDATACLOUD_API_KEY}" ]; then
-            echo "BIGDATACLOUD_API_KEY is not configured; skipping live tests"
-            exit 0
+            echo "::error::BIGDATACLOUD_API_KEY is empty or missing. Live API tests are required on schedule, workflow_dispatch, and pushes to main. Configure the secret (for example as an organization or repository secret) and re-run this workflow."
+            exit 1
           fi
-          cargo test --test live
+      - name: Live tests
+        env:
+          BIGDATACLOUD_API_KEY: ${{ secrets.BIGDATACLOUD_API_KEY }}
+        run: cargo test --test live
